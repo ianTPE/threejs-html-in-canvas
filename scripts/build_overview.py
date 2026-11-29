@@ -29,6 +29,11 @@ for dom, label in DOMAIN_LABEL.items():
             f'<span class="err" title="{html.escape(" | ".join(v["errors"]))}">console error</span>'
             if v["errors"] or not v["ok"] else ""
         )
+        tex = "".join(
+            f'<a href="before/textures/{id_}/{t["file"]}" target="_blank" title="{t["w"]}×{t["h"]}">'
+            f'<img src="before/textures/{id_}/{t["file"]}" loading="lazy" alt=""></a>'
+            for t in v.get("textures", [])
+        ) or '<span class="none">沒擷取到文字貼圖</span>'
         cards.append(f"""
 <label class="card" data-id="{id_}">
   <a href="before/{id_}.jpg" target="_blank"><img src="before/{id_}.jpg" loading="lazy" alt=""></a>
@@ -40,6 +45,7 @@ for dom, label in DOMAIN_LABEL.items():
         · <a href="../data/scenes/before/{id_}.html" target="_blank">開啟場景</a></div>
     </div>
   </div>
+  <div class="tex">{tex}</div>
 </label>""")
     sections.append(f'<section><h2>{label} <small>{len(items)} 筆</small></h2><div class="grid">{"".join(cards)}</div></section>')
 
@@ -65,13 +71,17 @@ page = f"""<!doctype html>
   .t {{ font-size:13px; }} .m {{ font-size:11.5px; color:var(--muted); margin-top:2px; }}
   .m a {{ color:var(--accent); }}
   .err {{ color:var(--err); font-weight:600; }}
+  .tex {{ display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 10px; align-items:flex-start; }}
+  .tex img {{ display:block; height:72px; max-width:100%; width:auto; object-fit:contain; border:1px solid var(--line); border-radius:4px;
+             background: repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0 / 12px 12px; }}
+  .none {{ font-size:11.5px; color:var(--muted); }}
   footer {{ position:fixed; inset:auto 0 0 0; background:var(--card); border-top:1px solid var(--line); padding:10px 28px; display:flex; gap:12px; align-items:center; }}
   footer textarea {{ flex:1; height:46px; font:12px ui-monospace,monospace; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px; }}
   footer button {{ font:inherit; padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }}
 </style></head><body>
 <header>
   <h1>Before 總覽：fillText + CanvasTexture 貼在 3D 表面的候選（{len(results)} 筆）</h1>
-  <p>原版截圖 1280×720，載入後 3 秒。點圖看大圖，「開啟場景」看可互動原版。勾選想改寫的場景，底下會列出 ID。</p>
+  <p>原版截圖 1280×720，載入後 3 秒。點圖看大圖，「開啟場景」看可互動原版。卡片下方是場景裡用 fillText 畫的 3D 文字貼圖原檔（點開看原尺寸）。勾選想改寫的場景，底下會列出 ID。</p>
 </header>
 <main>{"".join(sections)}</main>
 <footer><b id="n">0</b> 筆已選 <textarea id="out" readonly></textarea><button id="copy">複製</button><button id="clear">清除</button></footer>
