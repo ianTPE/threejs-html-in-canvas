@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>html-texture test</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#222}
+  #screen{width:512px;height:320px;background:#102a32;color:#eef6f2;font:700 28px system-ui;padding:24px;box-sizing:border-box}
+  #screen button{font:inherit;font-size:22px;padding:12px 20px;border:0;border-radius:12px;background:#f26b4d;color:#102a32}
+  #screen button:hover{background:#ffd166}
+</style></head>
+<body>
+<div id="screen"><p id="msg">Hello from HTML</p><button id="btn">Click me</button></div>
+<script type="module">
+import * as THREE from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
+import { createHTMLTexture, htmlInCanvasSupported } from "./html-texture.js";
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(1.2, 0.6, 4); camera.lookAt(0, 0, 0);
+const screen = createHTMLTexture(renderer, document.getElementById("screen"));
+const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2), new THREE.MeshBasicMaterial({ map: screen.texture }));
+mesh.rotation.y = 0.35;
+scene.add(mesh);
+let clicks = 0;
+document.getElementById("btn").addEventListener("click", () => {
+  document.getElementById("msg").textContent = `Clicked ${++clicks}`;
+});
+window.__test = { supported: htmlInCanvasSupported, clicks: () => clicks, mesh, camera, THREE };
+renderer.setAnimationLoop(() => { renderer.render(scene, camera); screen.updateHitTest(mesh, camera); });
+</script></body></html>
