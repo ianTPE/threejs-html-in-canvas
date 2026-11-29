@@ -1,0 +1,7 @@
+# 原始資料集與大型產出
+data/
+*.parquet
+screenshots/
+node_modules/
+.venv/
+__pycache__/
