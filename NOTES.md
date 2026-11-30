@@ -4,7 +4,7 @@ These are the things that took more than one try while I replaced `fillText` +
 `CanvasTexture` text in five AI-generated Three.js scenes with Chrome's
 [html-in-canvas](https://github.com/WICG/html-in-canvas). Tested in Chrome
 158 with three.js r160. The helper that came out of it is
-[`lib/html-texture.js`](lib/html-texture.js), 126 lines including the fallback.
+[`lib/html-texture.js`](lib/html-texture.js), 147 lines including the fallback.
 
 ## Why bother: what the scan found
 
@@ -78,6 +78,14 @@ Things to watch for:
   every upload, and set `anisotropy` like the original `CanvasTexture` had.
 - **sRGB.** Set `colorSpace = SRGBColorSpace` or the HTML colours come out washed out.
   If the original material used `toneMapped: false` for its text texture, keep it.
+- **Size the texture for the pixel ratio.** The snapshot is rasterized at the
+  canvas's backing-store scale, not at CSS size. With `renderer.setPixelRatio(2)`
+  (any Retina screen) a 1000px-wide element arrives as a 2000px snapshot, and
+  `texElementSubImage2D` into a 1000px texture fails with `GL_INVALID_VALUE`.
+  Nothing shows. I measured the size as `ceil(cssSize × canvas.width / canvas.clientWidth)`
+  per axis. My first version allocated CSS size, so every texture was blank at DPR 2,
+  and I only caught it when a 2× screenshot came out empty. The helper now checks the size before each
+  upload and reallocates when it changes.
 - `__webglTexture` is a private property. It works in r160. I'd expect a
   proper API eventually.
 
@@ -112,8 +120,9 @@ variables and `:hover` without extra code.
   plane, so the original newspaper was squashed. With HTML, pick a width
   and set `height = width × plane height / plane width`, and the layout comes
   out right.
-- Texture resolution is the element's CSS pixel size. To make text sharper, make
-  the element larger and scale the fonts up with it (the boards here are 1000–1600px wide).
+- Texture resolution is the element's CSS size times the renderer's pixel ratio
+  (see §1). To make text sharper at a ratio of 1, make the element larger and scale the
+  fonts up with it (the boards here are 1000–1680px wide).
 
 ## 4. Making buttons on a tilted plane clickable
 
