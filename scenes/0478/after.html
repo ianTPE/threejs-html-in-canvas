@@ -1092,6 +1092,7 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
+    renderer.localClippingEnabled = true; // the ticket is clipped at the printer slot
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.tabIndex = 0;
     renderer.domElement.setAttribute(
@@ -1433,15 +1434,23 @@
     ticketPivot.visible = false;
     kiosk.add(ticketPivot);
 
+    // Printing feeds the ticket down out of the slot instead of stretching it:
+    // everything above the slot (still "inside" the printer) is clipped away.
+    // The plane is in world space, so it is recomputed from the kiosk each frame.
+    const TICKET_HEIGHT = 1.088;
+    const slotLocal = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.22);
+    const ticketClip = new THREE.Plane();
     const ticketMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.04, 1.088),
+      new THREE.PlaneGeometry(2.04, TICKET_HEIGHT),
       new THREE.MeshStandardMaterial({
         map: ticketTexture,
         roughness: 0.93,
-        side: THREE.DoubleSide
+        side: THREE.DoubleSide,
+        clippingPlanes: [ticketClip],
+        clipShadows: true
       })
     );
-    ticketMesh.position.y = -0.544;
+    ticketMesh.position.y = -TICKET_HEIGHT / 2;
     ticketMesh.castShadow = true;
     ticketPivot.add(ticketMesh);
 
@@ -1982,7 +1991,7 @@
 
       if (state === "selection" || state === "confirmation") {
         ticketPivot.visible = false;
-        ticketPivot.scale.y = 0.02;
+        ticketMesh.position.y = TICKET_HEIGHT / 2; // fully inside the printer
         printProgress = 0;
       }
 
@@ -1990,14 +1999,14 @@
         printProgress = 0;
         printStart = performance.now();
         ticketPivot.visible = true;
-        ticketPivot.scale.y = 0.02;
+        ticketMesh.position.y = TICKET_HEIGHT / 2;
         drawTicketTexture(); // with the passenger name typed on the screen
         announce(`Printing a ticket for ${selected().name}.`);
       }
 
       if (state === "complete") {
         printProgress = 1;
-        ticketPivot.scale.y = 1;
+        ticketMesh.position.y = -TICKET_HEIGHT / 2;
         announce(`Your ${selected().name} ticket is ready.`);
       }
 
@@ -2153,7 +2162,7 @@
         printProgress = THREE.MathUtils.clamp(elapsed / 3.4, 0, 1);
 
         const eased = easeOutCubic(printProgress);
-        ticketPivot.scale.y = Math.max(0.02, eased);
+        ticketMesh.position.y = TICKET_HEIGHT / 2 - TICKET_HEIGHT * eased;
         ticketPivot.rotation.z =
           -0.018 * Math.sin(printProgress * Math.PI) +
           Math.sin(now * 0.002) * 0.0015;
@@ -2186,6 +2195,10 @@
       lampMaterial.emissive.set(stateColor);
       lampMaterial.emissiveIntensity =
         state === "printing" ? 0.65 + Math.sin(now * 0.018) * 0.45 : 0.72;
+
+      // Slot plane: y = 1.22 in kiosk space, keeping what hangs below it.
+      kiosk.updateMatrixWorld();
+      ticketClip.copy(slotLocal).applyMatrix4(kiosk.matrixWorld);
 
       renderer.render(scene, camera);
       kioskScreen.updateHitTest(screenMesh, camera);
