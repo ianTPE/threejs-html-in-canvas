@@ -5,3 +5,4 @@ screenshots/
 node_modules/
 .venv/
 __pycache__/
+.obsidian/
