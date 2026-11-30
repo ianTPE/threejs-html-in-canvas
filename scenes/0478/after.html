@@ -1733,9 +1733,13 @@
       ctx.textAlign = "left";
       ctx.fillText("NORTHLINE TRANSIT", 65, 58);
 
+      // The original drew this left-aligned from x=835, so it ran off the
+      // 900px ticket. Right-align it to the rule below (x=838).
       ctx.fillStyle = "#718586";
       ctx.font = "750 16px system-ui";
-      ctx.fillText("ONE WAY · TODAY", 835, 55);
+      ctx.textAlign = "right";
+      ctx.fillText("ONE WAY · TODAY", 838, 55);
+      ctx.textAlign = "left";
 
       ctx.strokeStyle = "#dce1da";
       ctx.beginPath();

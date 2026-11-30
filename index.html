@@ -404,7 +404,8 @@ screen.updateHitTest(mesh, camera);</code></pre>
         Both kiosks can be clicked. Only the rewritten one can be typed into.
       </p>
       <p class="changes"><strong>Changes beyond the port:</strong> the passenger name field is new, along with
-        the name on the completed screen and the printed ticket. The ticket itself is still a canvas drawing.
+        the name on the completed screen and the printed ticket. The ticket itself is still a canvas drawing. Its “ONE WAY · TODAY” label, which the original drew
+        left-aligned from x=835 and so ran off the ticket’s right edge, is now right-aligned.
         Raycaster picking and the rectangle table were removed. The port alone was 390 lines added and 646 removed.</p>
       <div class="links">
         <a class="live" href="scenes/0478/after.html">Open after (live)</a>
