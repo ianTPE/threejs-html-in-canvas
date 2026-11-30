@@ -1,12 +1,10 @@
-# 2612-threejs-html-in-canvas
+# threejs-html-in-canvas
 
 用 Chrome 的 [`html-in-canvas`](https://github.com/WICG/html-in-canvas) 改寫 AI 生成的 Three.js 場景，把 `ctx.fillText()` + `CanvasTexture` 硬畫的文字貼圖換成 HTML/CSS。
 
-完整企劃見 [PLAN.md](PLAN.md)。
-
 **技術筆記：** [NOTES.md](NOTES.md)（英文），整理改寫時踩到的坑。
 
-**展示頁：** [`index.html`](index.html)，七個場景的 Before / After 對照與即時版連結（英文）；`scenes/` 另有 0439 改寫範例。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
+**展示頁：** <https://iantpe.github.io/threejs-html-in-canvas/>（原始檔 [`index.html`](index.html)），七個場景的 Before / After 對照與即時版連結（英文）；`scenes/` 另有 0439 改寫範例。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
 
 ## 致謝與授權
 

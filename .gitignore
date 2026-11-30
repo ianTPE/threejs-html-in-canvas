@@ -6,3 +6,6 @@ node_modules/
 .venv/
 __pycache__/
 .obsidian/
+
+# 內部企劃，不公開
+PLAN.md
