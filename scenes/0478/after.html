@@ -1804,9 +1804,12 @@
       ctx.fillText("TODAY · 23:59", 265, 428);
 
       // Deterministic block-style ticket code.
-      const qrX = 720;
-      const qrY = 378;
-      const qrSize = 13;
+      // The original used 13px cells from y=378: 9 rows end at y=495, past the
+      // 480px ticket. Between the rule (y=357) and the bottom edge there is room
+      // for 10px cells. Keep the right edge on the rule's end (x=838).
+      const qrSize = 10;
+      const qrX = 838 - 9 * qrSize;
+      const qrY = 370;
       const pattern = [
         1, 1, 1, 0, 1, 0, 1, 1, 1,
         1, 0, 1, 0, 0, 1, 1, 0, 1,
