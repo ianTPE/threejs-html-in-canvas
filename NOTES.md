@@ -1,9 +1,9 @@
 # Notes from porting eight Three.js scenes to html-in-canvas
 
 These are the things that took more than one try while I replaced `fillText` +
-`CanvasTexture` text in eight AI-generated Three.js scenes with Chrome's
+`CanvasTexture` text in eight AI-generated Three.js scenes with
 [html-in-canvas](https://github.com/WICG/html-in-canvas). Tested in Chrome
-158 with three.js r160. The helper that came out of it is
+158 and the latest Edge with three.js r160. The helper that came out of it is
 [`lib/html-texture.js`](lib/html-texture.js), 150 lines including the fallback.
 
 ## What the scan found
@@ -276,7 +276,7 @@ Two details:
 - Sprites rendered with `depthTest: false` (1835's labels) are drawn over
   everything, including the board behind them. That's a choice the original
   scene made, not something html-in-canvas changes.
-- I only tested Chrome 158 on Linux, with SwiftShader and with a GTX 1060.
+- I tested Chrome 158 on Linux (SwiftShader and a GTX 1060) and the latest Edge.
   I haven't measured upload cost on large or constantly animating elements.
 
 ## Reproducing

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Replacing fillText textures with HTML in Three.js (html-in-canvas)</title>
-  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw text with ctx.fillText. I rewrote seven of them with Chrome's html-in-canvas, before and after, including scenes where the canvas text was broken.">
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw text with ctx.fillText. I rewrote seven of them with html-in-canvas, before and after, including scenes where the canvas text was broken.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://iantpe.github.io/threejs-html-in-canvas/">
   <meta property="og:title" content="Replacing fillText textures with HTML in Three.js (html-in-canvas)">
-  <meta property="og:description" content="48.4% of 3,445 AI-generated Three.js scenes draw text with ctx.fillText. I rewrote seven of them with Chrome's html-in-canvas, before and after, including scenes where the canvas text was broken.">
+  <meta property="og:description" content="48.4% of 3,445 AI-generated Three.js scenes draw text with ctx.fillText. I rewrote seven of them with html-in-canvas, before and after, including scenes where the canvas text was broken.">
   <meta property="og:image" content="https://iantpe.github.io/threejs-html-in-canvas/showcase/img/og-preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -181,8 +181,8 @@
       <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
       <strong>1,668 of them (48.4%)</strong> draw text with <code>ctx.fillText()</code>, and 1,615
       of those put it on signs and boards through a <code>CanvasTexture</code>. I rewrote seven of them by hand
-      using Chrome’s
-      <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
+      using
+      <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a> (it works in Chrome 158 and the latest Edge), so the text on the 3D
       surfaces is regular HTML and CSS. The first three came from a
       <a href="scripts/find_broken_text.py">scan</a> that flagged 109 scenes for overlapping, cut-off or
       squashed text (not all of them real problems; I checked these by eye): labels printed on top of each
@@ -528,7 +528,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
     support.dataset.ok = htmlInCanvasSupported;
     support.textContent = htmlInCanvasSupported
       ? "This browser supports html-in-canvas, so the “Open after (live)” links work."
-      : "This browser doesn’t support html-in-canvas yet (Chrome 158+ does). The screenshots below show what it looks like; open this page in Chrome to try the live scenes.";
+      : "This browser doesn’t support html-in-canvas yet (Chrome 158+ and the latest Edge do). The screenshots below show what it looks like; open this page in Chrome or Edge to try the live scenes.";
 
     // Play the recordings while they're on screen, unless the visitor prefers reduced motion.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {

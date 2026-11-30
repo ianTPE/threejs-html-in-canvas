@@ -1,6 +1,6 @@
 # threejs-html-in-canvas
 
-用 Chrome 的 [`html-in-canvas`](https://github.com/WICG/html-in-canvas) 改寫 AI 生成的 Three.js 場景，把 `ctx.fillText()` + `CanvasTexture` 硬畫的文字貼圖換成 HTML/CSS。
+用 [`html-in-canvas`](https://github.com/WICG/html-in-canvas)（Chrome 158、最新版 Edge 可用）改寫 AI 生成的 Three.js 場景，把 `ctx.fillText()` + `CanvasTexture` 硬畫的文字貼圖換成 HTML/CSS。
 
 **技術筆記：** [NOTES.md](NOTES.md)（英文），整理改寫時踩到的坑。
 
