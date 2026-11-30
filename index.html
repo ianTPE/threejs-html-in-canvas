@@ -204,6 +204,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
 
     <nav class="toc" aria-label="Scenes">
       <a href="#s0881">0881 Specimen rack</a>
+      <a href="#s1986">1986 Reaction benches</a>
       <a href="#s0478">0478 Ticket kiosk</a>
       <a href="#s0439">0439 Live captions</a>
       <a href="#s1835">1835 Simpson’s paradox</a>
@@ -251,6 +252,45 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <div class="links">
         <a class="live" href="scenes/0881/after.html">Open after (live)</a>
         <a href="scenes/0881/before.html">Open original</a>
+      </div>
+    </section>
+    <section class="scene" id="s1986">
+      <div class="scene-head"><span class="id">scene-expansion-1986</span><h2>Reaction benches: headings that make room</h2></div>
+      <p class="gap">
+        Each bench heading draws its title at x=54 and the subtitle at a fixed x=258. “COEFFICIENT BENCH” and
+        “SUBSCRIPT BENCH” are both wider than that, so each subtitle is printed over the end of its title. The
+        product label “HYDROGEN PEROXIDE · DIFFERENT SUBSTANCE” is wider than its pill and is cut off at both
+        ends. In HTML the subtitle simply follows the title, and the label wraps onto a second line.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1986-scene-before.jpg" width="1400" height="560" loading="lazy"
+            alt="Original benches: subtitles overlap the bench titles and the peroxide label is cut off.">
+          <div class="after"><img src="showcase/img/1986-scene-after.jpg" width="1400" height="560" loading="lazy"
+            alt="Rewritten benches: titles and subtitles side by side, peroxide label on two lines."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene, default camera, cropped to the two benches at 2× (the page title, which overlaps
+          the left bench, is hidden for this crop).</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1986-texture-before.jpg" width="1248" height="547" loading="lazy"
+            alt="Original heading and label textures with overlapping and cut-off text.">
+          <div class="after"><img src="showcase/img/1986-texture-after.jpg" width="1248" height="547" loading="lazy"
+            alt="Rewritten heading and label textures in HTML."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The two bench headings and the product label.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the text. The textures are 1.5× the original
+        resolution. Formulas, counters and signs were drawn correctly and are still canvas. The original’s scroll-to-zoom
+        doesn’t move the camera until you press Reset view (the wheel sets a target distance only that button applies); I left that as it was.</p>
+      <div class="links">
+        <a class="live" href="scenes/1986/after.html">Open after (live)</a>
+        <a href="scenes/1986/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s0478">
