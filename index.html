@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fillText → HTML: AI-generated Three.js scenes, rewritten with html-in-canvas</title>
-  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Five of them rewritten with Chrome's html-in-canvas, before and after.">
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Five of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
   <style>
     :root {
       color-scheme: light dark;
@@ -174,7 +174,11 @@
       <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are five of them rewritten by
       hand with Chrome’s
       <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
-      surfaces is ordinary HTML and CSS.
+      surfaces is ordinary HTML and CSS. In the first four you can see the difference: labels that
+      overlap or are cut off, math that <code>fillText</code> can’t typeset, and an article the original
+      faked with grey bars. The first two came from a
+      <a href="scripts/find_broken_text.py">scan</a> that flagged 109 scenes for overlapping, cut-off or
+      squashed text (not all of them real problems; I checked these by eye). The last one looks the same either way, but needs far less code.
     </p>
     <p class="support" id="support" role="status">Checking whether this browser supports html-in-canvas…</p>
 
@@ -205,11 +209,9 @@ screen.updateHitTest(mesh, camera);</code></pre>
     <nav class="toc" aria-label="Scenes">
       <a href="#s0881">0881 Specimen rack</a>
       <a href="#s1986">1986 Reaction benches</a>
-      <a href="#s0478">0478 Ticket kiosk</a>
-      <a href="#s0439">0439 Live captions</a>
-      <a href="#s1835">1835 Simpson’s paradox</a>
       <a href="#s1635">1635 Induction formulas</a>
       <a href="#s0515">0515 News kiosk</a>
+      <a href="#s0478">0478 Ticket kiosk</a>
     </nav>
   </header>
 
@@ -293,131 +295,6 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="scenes/1986/before.html">Open original</a>
       </div>
     </section>
-    <section class="scene" id="s0478">
-      <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Ticket kiosk: a 3D screen you can click</h2></div>
-      <p class="gap">
-        The original was already polished, but its 3D screen was a picture: clicks were raycast
-        and matched against hand-measured rectangles. Now the screen is a real HTML form with
-        real buttons, so hover, focus and the whole select → confirm → print flow work
-        directly on the tilted 3D screen and stay in sync with the side panel.
-      </p>
-      <figure class="video">
-        <video src="showcase/video/0478-after.mp4" poster="showcase/video/0478-after-poster.jpg"
-          width="1280" height="720" muted loop playsinline controls preload="metadata"
-          aria-label="Screen recording: choosing Harbor City, reviewing and printing a ticket by clicking the 3D kiosk screen"></video>
-        <figcaption>After, 15 s: every click lands on the 3D screen itself, including after orbiting
-          the camera. The side panel follows along because both read the same state.</figcaption>
-      </figure>
-      <div class="pair">
-        <figure>
-          <p class="label b">Before</p>
-          <img src="showcase/img/0478-scene-before.jpg" width="1280" height="720" loading="lazy"
-            alt="Original kiosk: a canvas-drawn destination list on the 3D screen.">
-        </figure>
-        <figure>
-          <p class="label a">After</p>
-          <img src="showcase/img/0478-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten kiosk after clicking Harbor City on the 3D screen: the confirm step with Confirm and print button.">
-        </figure>
-      </div>
-      <p class="note">
-        The still images look alike on purpose; the difference is that the right one was reached by clicking
-        Harbor City <em>on the 3D screen</em>. Open the live version to try it.
-      </p>
-      <p class="changes"><strong>Changes beyond the port:</strong> none to the content. Raycaster picking and
-        the rectangle table were removed (390 lines added, 646 removed).</p>
-      <div class="links">
-        <a class="live" href="scenes/0478/after.html">Open after (live)</a>
-        <a href="scenes/0478/before.html">Open original</a>
-      </div>
-    </section>
-
-    <section class="scene" id="s0439">
-      <div class="scene-head"><span class="id">scene-expansion-0439</span><h2>Live captions that are actually live</h2></div>
-      <p class="gap">
-        The projector said “LIVE CAPTIONS”, but it showed one fixed sentence with hand-placed line
-        breaks, the same at every second of the timeline. Now the words appear as the shared
-        timeline reaches them, and a caption-size control reflows the text. No line breaks are hard-coded.
-      </p>
-      <figure class="video">
-        <video src="showcase/video/0439-after.mp4" poster="showcase/video/0439-after-poster.jpg"
-          width="1280" height="720" muted loop playsinline controls preload="metadata"
-          aria-label="Screen recording: the caption screen filling in word by word, then switching between large, small and medium caption sizes"></video>
-        <figcaption>After, 15 s: playing the shared timeline, then switching caption size (L, S, M).
-          The right-hand panel was hidden for the recording.</figcaption>
-      </figure>
-      <figure>
-        <div class="compare">
-          <img src="showcase/img/0439-scene-before.jpg" width="1280" height="720" loading="lazy"
-            alt="Original caption screen at 08:44: the full sentence on two fixed lines.">
-          <div class="after"><img src="showcase/img/0439-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten caption screen at 08:44: words spoken so far, newest underlined."></div>
-          <span class="tag b">Before</span><span class="tag a">After</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
-        </div>
-        <figcaption>In the scene at 08:44. Drag to compare.</figcaption>
-      </figure>
-      <figure>
-        <div class="compare">
-          <img src="showcase/img/0439-texture-before.jpg" width="1280" height="640" loading="lazy"
-            alt="Original caption texture.">
-          <div class="after"><img src="showcase/img/0439-texture-after.jpg" width="1280" height="640" loading="lazy"
-            alt="Rewritten caption texture at 08:45 with the sentence wrapping naturally."></div>
-          <span class="tag b">Before</span><span class="tag a">After</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
-        </div>
-        <figcaption>The screen texture itself, at 08:45.</figcaption>
-      </figure>
-      <p class="changes"><strong>Changes beyond the port:</strong> the word-by-word timing and the
-        S/M/L caption-size control are new. The sentence and the rest of the room are unchanged.</p>
-      <div class="links">
-        <a class="live" href="scenes/0439/after.html">Open after (live)</a>
-        <a href="scenes/0439/before.html">Open original</a>
-      </div>
-    </section>
-
-    <section class="scene" id="s1835">
-      <div class="scene-head"><span class="id">scene-expansion-1835</span><h2>Simpson’s paradox: a board that shows the paradox</h2></div>
-      <p class="gap">
-        The whiteboard is the point of the exhibit, but the original summary was hard to draw with
-        <code>fillText</code> and came out wrong. It is now an HTML table built from the scene’s data,
-        with counts, rate bars and the leader per row. The rows the current view isn’t showing fade out.
-        That is a single attribute change, and the texture updates itself.
-      </p>
-      <figure>
-        <div class="compare">
-          <img src="showcase/img/1835-texture-before.jpg" width="1280" height="400" loading="lazy"
-            alt="Original board: GROUPED rows labelled A 60%/80% and A 80%/70%, POOLED shows only B 66%.">
-          <div class="after"><img src="showcase/img/1835-texture-after.jpg" width="1280" height="400" loading="lazy"
-            alt="Rewritten board: table of Cohort 1, Cohort 2 and All learners with A and B pass rates and the leader."></div>
-          <span class="tag b">Before</span><span class="tag a">After</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
-        </div>
-        <figcaption>The whiteboard texture.</figcaption>
-      </figure>
-      <figure>
-        <div class="compare">
-          <img src="showcase/img/1835-scene-before.jpg" width="1280" height="720" loading="lazy"
-            alt="Original classroom scene.">
-          <div class="after"><img src="showcase/img/1835-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten classroom: platform labels now show 60%, 80%, 70% in their pass-rate chips."></div>
-          <span class="tag b">Before</span><span class="tag a">After</span>
-          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
-        </div>
-        <figcaption>In the scene. The platform labels’ “PASS RATE” chips now hold the rate.
-          The camera can’t frame the whole board without the HUD or the labels covering it,
-          which is why the texture is shown above.</figcaption>
-      </figure>
-      <p class="changes"><strong>Changes beyond the port (fixes):</strong> the original board’s rows read
-        “A 60% / 80%” and “A 80% / 70%”, mixing per-program and per-cohort rates, and its pooled
-        column left out Program A’s 64%, which is the half of the paradox that matters. The new board
-        derives every number from the scene’s own data. The “PASS RATE” chips were empty and now show the rate.</p>
-      <div class="links">
-        <a class="live" href="scenes/1835/after.html">Open after (live)</a>
-        <a href="scenes/1835/before.html">Open original</a>
-      </div>
-    </section>
-
     <section class="scene" id="s1635">
       <div class="scene-head"><span class="id">scene-expansion-1635</span><h2>Induction lab: real math on the chalkboard</h2></div>
       <p class="gap">
@@ -453,7 +330,6 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="scenes/1635/before.html">Open original</a>
       </div>
     </section>
-
     <section class="scene" id="s0515">
       <div class="scene-head"><span class="id">scene-expansion-0515</span><h2>News kiosk: a newspaper you could read</h2></div>
       <p class="gap">
@@ -490,6 +366,44 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <div class="links">
         <a class="live" href="scenes/0515/after.html">Open after (live)</a>
         <a href="scenes/0515/before.html">Open original</a>
+      </div>
+    </section>
+    <section class="scene" id="s0478">
+      <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Ticket kiosk: same picture, no hit-test table</h2></div>
+      <p class="gap">
+        This one looks the same before and after. The original screen was already clickable:
+        each click was raycast onto the texture and matched against a table of hand-measured button
+        rectangles, so any change to the layout meant measuring again. Now the screen is an HTML form, and
+        <code>updateElementGeometry</code> lets the browser hit-test its real buttons on the tilted plane.
+        The raycaster and the rectangle table are gone. The gain is in the code, not the picture.
+      </p>
+      <figure class="video">
+        <video src="showcase/video/0478-after.mp4" poster="showcase/video/0478-after-poster.jpg"
+          width="1280" height="720" muted loop playsinline controls preload="metadata"
+          aria-label="Screen recording: choosing Harbor City, reviewing and printing a ticket by clicking the 3D kiosk screen"></video>
+        <figcaption>After, 15 s: choosing, reviewing and printing a ticket by clicking the 3D screen. Hover and
+          clicks go to the real buttons, including after orbiting the camera.</figcaption>
+      </figure>
+      <div class="pair">
+        <figure>
+          <p class="label b">Before</p>
+          <img src="showcase/img/0478-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original kiosk: a canvas-drawn destination list on the 3D screen.">
+        </figure>
+        <figure>
+          <p class="label a">After</p>
+          <img src="showcase/img/0478-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten kiosk after clicking Harbor City on the 3D screen: the confirm step with Confirm and print button.">
+        </figure>
+      </div>
+      <p class="note">
+        The stills look alike: both kiosks work, and you can click the 3D screen in the original too.
+      </p>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the content. Raycaster picking and
+        the rectangle table were removed (390 lines added, 646 removed).</p>
+      <div class="links">
+        <a class="live" href="scenes/0478/after.html">Open after (live)</a>
+        <a href="scenes/0478/before.html">Open original</a>
       </div>
     </section>
   </main>

@@ -6,6 +6,7 @@ imageio-ffmpeg. A poster JPEG (last frame) is written next to each video.
 
 Needs the local server from the repo root: python3 -m http.server 8478
 Usage: .venv/bin/python scripts/record_videos.py [out_dir=showcase/video] [0478] [0439]
+(default: 0478 only, the one used on the showcase page)
 """
 import base64, io, sys, time
 import imageio_ffmpeg
@@ -108,7 +109,7 @@ def s0439(pg):
 if __name__ == "__main__":
     args = sys.argv[1:]
     out = args.pop(0) if args and not args[0].isdigit() else "showcase/video"
-    which = args or ["0478", "0439"]
+    which = args or ["0478"]  # 0439 is no longer on the showcase; pass it explicitly
     if "0478" in which:
         record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4")
     if "0439" in which:

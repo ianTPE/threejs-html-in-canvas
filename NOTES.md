@@ -1,7 +1,7 @@
-# Notes from porting five Three.js scenes to html-in-canvas
+# Notes from porting seven Three.js scenes to html-in-canvas
 
 These are the things that took more than one try while I replaced `fillText` +
-`CanvasTexture` text in five AI-generated Three.js scenes with Chrome's
+`CanvasTexture` text in seven AI-generated Three.js scenes with Chrome's
 [html-in-canvas](https://github.com/WICG/html-in-canvas). Tested in Chrome
 158 with three.js r160. The helper that came out of it is
 [`lib/html-texture.js`](lib/html-texture.js), 147 lines including the fallback.
@@ -20,11 +20,30 @@ These are the things that took more than one try while I replaced `fillText` +
 | `TextGeometry` | 0 |
 
 When a model has to put text on a 3D surface, it almost always draws the text
-by hand on a 2D canvas. That is where it does worst: the five scenes I picked
+by hand on a 2D canvas. That is where it does worst. The first scenes I picked
 had fake grey bars in place of an article (0515), Unicode approximations of
 fractions (1635), a summary table with wrong labels (1835), and a "live
 caption" that never changed (0439). Every one of these is easy to write in
 HTML. Writing it with `fillText` means placing every line by hand.
+
+Placing by hand also goes wrong in plain ways.
+[`scripts/find_broken_text.py`](scripts/find_broken_text.py) runs every
+`fillText` + `CanvasTexture` scene, records where each string actually lands
+on its texture, and flags text cut off at the edge, strings that overlap, and
+text squashed by `maxWidth`. It flagged 109 of 1,615 scenes. Some flags are false
+positives, mostly animated canvases redrawn without a full clear. Most of the
+top-ranked ones I looked at were real. Two of them are ported here:
+
+- **0881:** a helper sets `ctx.textAlign = "center"` and never resets it, so
+  every later label meant to be left-aligned is centred on its x instead and
+  lands on its neighbours. Canvas state leaks between draw calls. CSS boxes don't.
+- **1986:** the subtitle is drawn at a fixed x=258, no matter how wide the
+  title before it is, and a label is wider than its pill. In a flex row the subtitle just
+  follows the title, and the label wraps.
+
+The showcase page shows 0881, 1986, 1635, 0515 and 0478. 0439 and 1835 are
+still in `scenes/` as worked examples (§6), but their before/after difference
+turned out to be mostly my redesign, not something `fillText` couldn't do.
 
 ## The basic pipeline
 
