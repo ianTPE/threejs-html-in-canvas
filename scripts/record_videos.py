@@ -14,6 +14,10 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 FPS = 30
+# ANGLE on Vulkan: with the default GL backend, headless Chrome on this machine
+# (Linux, GTX 1060) handed the screencast half-drawn frames on most 0959 takes.
+LAUNCH_ARGS = ["--ignore-gpu-blocklist", "--enable-gpu", "--use-angle=vulkan"]
+HEADLESS = True
 
 # Headless capture has no OS cursor: draw one, with a ripple on each press.
 CURSOR = r"""
@@ -33,9 +37,40 @@ addEventListener("DOMContentLoaded", () => {
 });
 """
 
-def record(url, script, out, size=(1280, 720), css=None, settle=2500):
+def green_share(data):
+    """Share of island-green pixels in a screencast frame (160x90 thumbnail)."""
+    im = Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB").resize((160, 90))
+    return sum(g > r + 12 and g > b + 5 for r, g, b in im.get_flattened_data()) / (160 * 90)
+
+def flashes(frames, measure=green_share):
+    """Half-drawn frames: headless Chrome on the GPU sometimes hands the screencast
+    a frame with meshes missing (0959's islands, also in the original scene), mostly
+    on a zoom step. Such a frame scores well below the frames on both sides (looking
+    up to two frames away); normal camera motion changes the score gradually.
+    """
+    v = [measure(d) for _, d in frames]
+    bad = []
+    for i in range(1, len(v) - 1):
+        before = max(v[max(0, i - 2):i])
+        after = max(v[i + 1:i + 3])
+        ref = min(before, after)
+        if v[i] < 0.85 * ref and ref - v[i] > 0.003:
+            bad.append(i)
+    return bad
+
+def record(url, script, out, size=(1280, 720), css=None, settle=2500, tries=5, check=False):
+    for n in range(1, tries + 1):
+        frames, t0, t1 = capture(url, script, size, css, settle)
+        bad = flashes(frames) if check else []
+        print(out, "take", n, "flash frames:", bad)
+        if not bad: break
+    else:
+        print(out, "no clean take, keeping the last one")
+    encode(frames, t0, t1, out, size)
+
+def capture(url, script, size, css, settle):
     with sync_playwright() as p:
-        b = p.chromium.launch(channel="chrome", args=["--ignore-gpu-blocklist", "--enable-gpu"])
+        b = p.chromium.launch(channel="chrome", args=LAUNCH_ARGS, headless=HEADLESS)
         pg = b.new_page(viewport={"width": size[0], "height": size[1]})
         pg.add_init_script(CURSOR)
         errs = []
@@ -55,7 +90,10 @@ def record(url, script, out, size=(1280, 720), css=None, settle=2500):
         t1 = time.monotonic()
         cdp.send("Page.stopScreencast")
         b.close()
-    print(out, "errors:", errs, "raw frames:", len(frames), "dur %.1fs" % (t1 - t0))
+    print("errors:", errs, "raw frames:", len(frames), "dur %.1fs" % (t1 - t0))
+    return frames, t0, t1
+
+def encode(frames, t0, t1, out, size):
     # Resample to constant FPS: at each tick show the latest frame received.
     n = int((t1 - t0) * FPS)
     w = imageio_ffmpeg.write_frames(out, size, fps=FPS, codec="libx264", pix_fmt_out="yuv420p",
@@ -138,7 +176,7 @@ if __name__ == "__main__":
         record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4")
     if "0959" in which:
         record("http://127.0.0.1:8478/scenes/0959/after.html", s0959, f"{out}/0959-after.mp4",
-               css="#masthead, #reading, #legend, #world-labels { visibility: hidden }")
+               css="#masthead, #reading, #legend, #world-labels { visibility: hidden }", check=True)
     if "0439" in which:
         record("http://127.0.0.1:8478/scenes/0439/after.html", s0439, f"{out}/0439-after.mp4",
                css=".control-panel{visibility:hidden}")
