@@ -1,12 +1,12 @@
-"""Record the showcase videos (0478 kiosk, 0439 captions) to MP4.
+"""Record the showcase videos (0478 kiosk, 0959 scrolling board, 0439 captions) to MP4.
 
 Drives the After scenes in system Chrome with the GPU enabled, captures frames
 through the CDP screencast, resamples them to 30 fps and encodes H.264 with
 imageio-ffmpeg. A poster JPEG (last frame) is written next to each video.
 
 Needs the local server from the repo root: python3 -m http.server 8478
-Usage: .venv/bin/python scripts/record_videos.py [out_dir=showcase/video] [0478] [0439]
-(default: 0478 only, the one used on the showcase page)
+Usage: .venv/bin/python scripts/record_videos.py [out_dir=showcase/video] [0478] [0959] [0439]
+(default: 0478 and 0959, the ones used on the showcase page)
 """
 import base64, io, sys, time
 import imageio_ffmpeg
@@ -115,12 +115,30 @@ def s0439(pg):
     pg.click('.caption-size button[data-size="s"]'); pg.wait_for_timeout(2000)
     pg.click('.caption-size button[data-size="m"]'); pg.wait_for_timeout(1500)
 
+def s0959(pg):
+    # Zoom in away from the board, then right-drag to pan the board to the centre.
+    pg.mouse.move(640, 600); pg.wait_for_timeout(400)
+    for _ in range(8): pg.mouse.wheel(0, -120); pg.wait_for_timeout(70)
+    pg.mouse.move(640, 100); pg.mouse.down(button="right")
+    pg.mouse.move(340, 700, steps=40); pg.mouse.up(button="right"); pg.wait_for_timeout(900)
+    # Scroll the island list on the 3D board with the wheel, down and back up.
+    glide(pg, "#divergenceBoard .dv-islands", steps=30); pg.wait_for_timeout(500)
+    for _ in range(10): pg.mouse.wheel(0, 12); pg.wait_for_timeout(70)
+    pg.wait_for_timeout(1400)
+    for _ in range(10): pg.mouse.wheel(0, -12); pg.wait_for_timeout(70)
+    pg.wait_for_timeout(900)
+    for _ in range(10): pg.mouse.wheel(0, 12); pg.wait_for_timeout(70)
+    pg.wait_for_timeout(1800)
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     out = args.pop(0) if args and not args[0].isdigit() else "showcase/video"
-    which = args or ["0478"]  # 0439 is no longer on the showcase; pass it explicitly
+    which = args or ["0478", "0959"]  # 0439 is no longer on the showcase; pass it explicitly
     if "0478" in which:
         record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4")
+    if "0959" in which:
+        record("http://127.0.0.1:8478/scenes/0959/after.html", s0959, f"{out}/0959-after.mp4",
+               css="#masthead, #reading, #legend, #world-labels { visibility: hidden }")
     if "0439" in which:
         record("http://127.0.0.1:8478/scenes/0439/after.html", s0439, f"{out}/0439-after.mp4",
                css=".control-panel{visibility:hidden}")

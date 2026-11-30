@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fillText → HTML: AI-generated Three.js scenes, rewritten with html-in-canvas</title>
-  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Six of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Seven of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
   <style>
     :root {
       color-scheme: light dark;
@@ -171,12 +171,13 @@
       I scanned the 3,445 scenes in
       <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
       <strong>1,668 of them (48.4%)</strong> draw their signs, boards and screens with
-      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are six of them rewritten by
+      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are seven of them rewritten by
       hand with Chrome’s
       <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
-      surfaces is ordinary HTML and CSS. In the first five you can see the difference: labels that
-      overlap or are cut off, math that <code>fillText</code> can’t typeset, a table, and an article the
-      original faked with grey bars. The first two came from a
+      surfaces is ordinary HTML and CSS. In the first six you can see the difference: labels that
+      overlap or are cut off, a card drawn off the edge of its board (now a list you scroll on the 3D board),
+      math that <code>fillText</code> can’t typeset, a table, and an article the original faked with grey bars.
+      The first three came from a
       <a href="scripts/find_broken_text.py">scan</a> that flagged 109 scenes for overlapping, cut-off or
       squashed text (not all of them real problems; I checked these by eye). The last one adds something <code>fillText</code> can’t do at all: a text field you type into on
       the 3D screen.
@@ -210,6 +211,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
     <nav class="toc" aria-label="Scenes">
       <a href="#s0881">0881 Specimen rack</a>
       <a href="#s1986">1986 Reaction benches</a>
+      <a href="#s0959">0959 Island divergence</a>
       <a href="#s1635">1635 Induction formulas</a>
       <a href="#s1835">1835 Simpson’s paradox</a>
       <a href="#s0515">0515 News kiosk</a>
@@ -295,6 +297,42 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <div class="links">
         <a class="live" href="scenes/1986/after.html">Open after (live)</a>
         <a href="scenes/1986/before.html">Open original</a>
+      </div>
+    </section>
+    <section class="scene" id="s0959">
+      <div class="scene-head"><span class="id">scene-expansion-0959</span><h2>Island divergence: the third island scrolls into view</h2></div>
+      <p class="gap">
+        The concept-map board places three island cards 132px apart, starting at y=154 on a 450px canvas
+        whose bottom 61px is a footer band. The second card runs into the footer, and the third,
+        “COASTAL ISLAND”, is drawn entirely below the board. Its dashed line disappears under the footer.
+        Three cards don’t fit in that space at a readable size, so in HTML the island column scrolls. Turn
+        the mouse wheel over the board in the 3D scene and the list scrolls there, and the dashed dispersal
+        lines follow the cards. The scene’s own wheel-to-zoom ignores wheel events that land on the board.
+      </p>
+      <figure class="video">
+        <video src="showcase/video/0959-after.mp4" poster="showcase/video/0959-after-poster.jpg"
+          width="1280" height="720" muted loop playsinline controls preload="metadata"
+          aria-label="Screen recording: zooming in on the island divergence board and scrolling its island list with the mouse wheel, revealing Coastal Island"></video>
+        <figcaption>After, 12 s: zoom and pan to the board, then scroll the island list on the 3D board with the
+          wheel. The page’s side panels are hidden for this recording so they don’t cover the board.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0959-texture-before.jpg" width="1500" height="450" loading="lazy"
+            alt="Original board: Forest and Dry Island cards, the Dry card running into the footer, no Coastal Island card.">
+          <div class="after"><img src="showcase/img/0959-texture-after.jpg" width="1500" height="450" loading="lazy"
+            alt="Rewritten board scrolled to the end: Dry Island and Coastal Island cards with lines to each."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The board texture. After is shown scrolled to the end, where Coastal Island is.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the text. The island column
+        scrolls, with a fade at the bottom while there is more below. The four population panels were drawn
+        correctly and are still canvas.</p>
+      <div class="links">
+        <a class="live" href="scenes/0959/after.html">Open after (live)</a>
+        <a href="scenes/0959/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s1635">

@@ -1,7 +1,7 @@
-# Notes from porting seven Three.js scenes to html-in-canvas
+# Notes from porting eight Three.js scenes to html-in-canvas
 
 These are the things that took more than one try while I replaced `fillText` +
-`CanvasTexture` text in seven AI-generated Three.js scenes with Chrome's
+`CanvasTexture` text in eight AI-generated Three.js scenes with Chrome's
 [html-in-canvas](https://github.com/WICG/html-in-canvas). Tested in Chrome
 158 with three.js r160. The helper that came out of it is
 [`lib/html-texture.js`](lib/html-texture.js), 147 lines including the fallback.
@@ -32,7 +32,7 @@ Placing by hand also goes wrong in plain ways.
 on its texture, and flags text cut off at the edge, strings that overlap, and
 text squashed by `maxWidth`. It flagged 109 of 1,615 scenes. Some flags are false
 positives, mostly animated canvases redrawn without a full clear. Most of the
-top-ranked ones I looked at were real. Two of them are ported here:
+top-ranked ones I looked at were real. Three of them are ported here:
 
 - **0881:** a helper sets `ctx.textAlign = "center"` and never resets it, so
   every later label meant to be left-aligned is centred on its x instead and
@@ -40,8 +40,10 @@ top-ranked ones I looked at were real. Two of them are ported here:
 - **1986:** the subtitle is drawn at a fixed x=258, no matter how wide the
   title before it is, and a label is wider than its pill. In a flex row the subtitle just
   follows the title, and the label wraps.
+- **0959:** three island cards are placed 132px apart from y=154 on a 450px
+  canvas, so the third is drawn below the board. In HTML the column scrolls (§4).
 
-The showcase page shows 0881, 1986, 1635, 1835, 0515 and 0478. 0439 is still in
+The showcase page shows 0881, 1986, 0959, 1635, 1835, 0515 and 0478. 0439 is still in
 `scenes/` as a worked example (§6), but its before/after difference turned out to
 be mostly my redesign, not something `fillText` couldn't do. 1835 has some of
 that too, and the showcase says so. It stays because it is the one HTML table.
@@ -200,6 +202,27 @@ in a normal page. Things to watch for:
   class must be written `\-`. My first attempt also sat in a JS template literal, which
   turned `\-` into `-`. The pattern was then invalid, the browser silently ignored it,
   and every name passed. Check `input.checkValidity()` with a bad value.
+
+### Scrolling works too
+
+0959's island list is an `overflow-y: auto` element on the 3D board, and the
+mouse wheel over the board scrolls it. Each scroll repaints and uploads.
+Things to watch for:
+
+- **The scene's wheel-to-zoom eats it.** Like `pointerdown`, a wheel over the
+  element bubbles to the canvas, and a zoom handler that calls
+  `preventDefault()` cancels the scroll. In a small test with a scrollable plane,
+  three wheel ticks scrolled 600px with no zoom handler, 0px with an unguarded one,
+  and 600px with the guard: `if (event.target !== renderer.domElement) return;`
+  Wheel events off the board still zoom.
+- **Drawing on top of the scrolled content.** The dashed lines that join the
+  source card to each island card are an SVG redrawn on `scroll`, from
+  `offsetTop - scrollTop`. Not `getBoundingClientRect`: on a drawable element that
+  returns the projected box (§3).
+- **Hidden groups.** The scene can hide the whole board group with a button.
+  The helper used to check only `mesh.visible`. The board mesh itself stays
+  visible when its group is hidden, so the hidden board would still have taken clicks
+  and wheel events. The helper now walks up the parents, and the board is `inert` while hidden.
 
 ## 5. MathML inside a texture
 
