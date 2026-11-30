@@ -4,6 +4,8 @@
 
 完整企劃見 [PLAN.md](PLAN.md)。
 
+**技術筆記：** [NOTES.md](NOTES.md)（英文），整理改寫時踩到的坑。
+
 **展示頁：** [`index.html`](index.html)，五個場景的 Before / After 對照與即時版連結（英文）。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
 
 ## 致謝與授權

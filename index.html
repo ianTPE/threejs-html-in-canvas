@@ -189,7 +189,8 @@
         <p>
           Layout, line wrapping, fonts, MathML and tables come from the browser, and
           <code>updateElementGeometry</code> makes buttons on a tilted 3D plane clickable.
-          The helper is about 100 lines: <a href="lib/html-texture.js"><code>lib/html-texture.js</code></a>.
+          The helper is about 100 lines plus a fallback: <a href="lib/html-texture.js"><code>lib/html-texture.js</code></a>.
+          What went wrong along the way is in <a href="NOTES.md">the technical notes</a>.
         </p>
       </div>
 <pre><code><span class="comment">// before: ~60 lines of fillText, hand-placed line breaks</span>

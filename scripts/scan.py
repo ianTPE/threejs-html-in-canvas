@@ -1,6 +1,6 @@
 """Scan ccore/ThreeJS-3D-Scenes-v2 for scenes that draw text with 2D canvas.
 
-Usage: .venv/bin/python scripts/scan.py   (expects data/*.parquet)
+Usage: .venv/bin/python scripts/scan.py   (expects the dataset's data/{train,validation}-*.parquet)
 Writes data/scan.parquet with one row per scene and feature flags.
 """
 import re
@@ -12,7 +12,7 @@ rows = con.sql(
     select id, title, domain, level, voxel,
            regexp_matches(filename, 'validation') as is_val,
            messages[-1].content as answer
-    from read_parquet('data/*.parquet', filename=true)
+    from read_parquet(['data/train-*.parquet', 'data/validation-*.parquet'], filename=true)
     """
 ).fetchall()
 
