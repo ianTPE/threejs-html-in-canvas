@@ -41,9 +41,10 @@ top-ranked ones I looked at were real. Two of them are ported here:
   title before it is, and a label is wider than its pill. In a flex row the subtitle just
   follows the title, and the label wraps.
 
-The showcase page shows 0881, 1986, 1635, 0515 and 0478. 0439 and 1835 are
-still in `scenes/` as worked examples (§6), but their before/after difference
-turned out to be mostly my redesign, not something `fillText` couldn't do.
+The showcase page shows 0881, 1986, 1635, 1835, 0515 and 0478. 0439 is still in
+`scenes/` as a worked example (§6), but its before/after difference turned out to
+be mostly my redesign, not something `fillText` couldn't do. 1835 has some of
+that too, and the showcase says so. It stays because it is the one HTML table.
 
 ## The basic pipeline
 

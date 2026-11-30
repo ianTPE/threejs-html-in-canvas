@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>fillText → HTML: AI-generated Three.js scenes, rewritten with html-in-canvas</title>
-  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Five of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Six of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
   <style>
     :root {
       color-scheme: light dark;
@@ -171,12 +171,12 @@
       I scanned the 3,445 scenes in
       <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
       <strong>1,668 of them (48.4%)</strong> draw their signs, boards and screens with
-      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are five of them rewritten by
+      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are six of them rewritten by
       hand with Chrome’s
       <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
-      surfaces is ordinary HTML and CSS. In the first four you can see the difference: labels that
-      overlap or are cut off, math that <code>fillText</code> can’t typeset, and an article the original
-      faked with grey bars. The first two came from a
+      surfaces is ordinary HTML and CSS. In the first five you can see the difference: labels that
+      overlap or are cut off, math that <code>fillText</code> can’t typeset, a table, and an article the
+      original faked with grey bars. The first two came from a
       <a href="scripts/find_broken_text.py">scan</a> that flagged 109 scenes for overlapping, cut-off or
       squashed text (not all of them real problems; I checked these by eye). The last one adds something <code>fillText</code> can’t do at all: a text field you type into on
       the 3D screen.
@@ -211,6 +211,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <a href="#s0881">0881 Specimen rack</a>
       <a href="#s1986">1986 Reaction benches</a>
       <a href="#s1635">1635 Induction formulas</a>
+      <a href="#s1835">1835 Simpson’s paradox</a>
       <a href="#s0515">0515 News kiosk</a>
       <a href="#s0478">0478 Ticket kiosk</a>
     </nav>
@@ -329,6 +330,50 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <div class="links">
         <a class="live" href="scenes/1635/after.html">Open after (live)</a>
         <a href="scenes/1635/before.html">Open original</a>
+      </div>
+    </section>
+    <section class="scene" id="s1835">
+      <div class="scene-head"><span class="id">scene-expansion-1835</span><h2>Simpson’s paradox: the summary as a real table</h2></div>
+      <p class="gap">
+        A table is where <code>fillText</code> gets tedious: every cell needs its own x and y, and the columns
+        only line up if you measure each one. The original whiteboard attempted a two-column summary and
+        came out wrong. The board is now an HTML <code>&lt;table&gt;</code> built from the scene’s data. Its
+        columns line up on their own, with tabular figures, a count and a rate bar in every cell, and the leader
+        per row. The rows the current view isn’t showing fade out. That is a single attribute change, and the
+        texture updates itself. To be fair to the original: part of this before/after gap is my redesign of
+        the board’s content, not only the switch to HTML (see the fixes below).
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1835-texture-before.jpg" width="1280" height="400" loading="lazy"
+            alt="Original board: GROUPED rows labelled A 60%/80% and A 80%/70%, POOLED shows only B 66%.">
+          <div class="after"><img src="showcase/img/1835-texture-after.jpg" width="1280" height="400" loading="lazy"
+            alt="Rewritten board: table of Cohort 1, Cohort 2 and All learners with A and B pass rates and the leader."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The whiteboard texture.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1835-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original classroom scene.">
+          <div class="after"><img src="showcase/img/1835-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten classroom: platform labels now show 60%, 80%, 70% in their pass-rate chips."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene. The platform labels’ “PASS RATE” chips now hold the rate.
+          The camera can’t frame the whole board without the HUD or the labels covering it,
+          which is why the texture is shown above.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port (fixes):</strong> the original board’s rows read
+        “A 60% / 80%” and “A 80% / 70%”, mixing per-program and per-cohort rates, and its pooled
+        column left out Program A’s 64%, which is the half of the paradox that matters. The new board
+        derives every number from the scene’s own data. The “PASS RATE” chips were empty and now show the rate.</p>
+      <div class="links">
+        <a class="live" href="scenes/1835/after.html">Open after (live)</a>
+        <a href="scenes/1835/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s0515">
