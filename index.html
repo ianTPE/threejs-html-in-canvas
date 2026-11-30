@@ -179,8 +179,8 @@
     <p class="lede">
       I scanned the 3,445 scenes in
       <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
-      <strong>1,668 of them (48.4%)</strong> draw their signs and boards with
-      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. I rewrote seven of them by hand
+      <strong>1,668 of them (48.4%)</strong> draw text with <code>ctx.fillText()</code>, and 1,615
+      of those put it on signs and boards through a <code>CanvasTexture</code>. I rewrote seven of them by hand
       using Chrome’s
       <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
       surfaces is regular HTML and CSS. The first three came from a

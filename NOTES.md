@@ -4,7 +4,7 @@ These are the things that took more than one try while I replaced `fillText` +
 `CanvasTexture` text in eight AI-generated Three.js scenes with Chrome's
 [html-in-canvas](https://github.com/WICG/html-in-canvas). Tested in Chrome
 158 with three.js r160. The helper that came out of it is
-[`lib/html-texture.js`](lib/html-texture.js), 147 lines including the fallback.
+[`lib/html-texture.js`](lib/html-texture.js), 150 lines including the fallback.
 
 ## What the scan found
 
