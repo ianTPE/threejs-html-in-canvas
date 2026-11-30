@@ -1,4 +1,4 @@
-"""Record the 15-second showcase videos (0478 kiosk, 0439 captions) to MP4.
+"""Record the showcase videos (0478 kiosk, 0439 captions) to MP4.
 
 Drives the After scenes in system Chrome with the GPU enabled, captures frames
 through the CDP screencast, resamples them to 30 fps and encodes H.264 with
@@ -89,14 +89,23 @@ def s0478(pg):
     pg.wait_for_timeout(1000)
     glide(pg, '#kioskScreen [data-action="destination"][data-index="2"]'); pg.wait_for_timeout(500)
     glide(pg, '#kioskScreen [data-action="destination"][data-index="1"]'); pg.wait_for_timeout(600)
-    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(1300)
-    glide(pg, '#kioskScreen [data-action="continue"]'); pg.wait_for_timeout(500)
-    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(1300)
-    # Orbit: the screen stays live and clickable from another angle.
-    pg.mouse.move(150, 560, steps=12); pg.mouse.down()
-    pg.mouse.move(195, 545, steps=40); pg.mouse.up(); pg.wait_for_timeout(1200)
-    glide(pg, '#kioskScreen [data-action="confirm"]'); pg.wait_for_timeout(600)
-    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(4500)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(1100)
+    glide(pg, '#kioskScreen [data-action="continue"]'); pg.wait_for_timeout(400)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(900)
+    # Zoom in to read the field, then click into the <input> on the 3D screen and type.
+    for _ in range(4): pg.mouse.wheel(0, -120); pg.wait_for_timeout(90)
+    pg.wait_for_timeout(1100)
+    x, y = glide(pg, '#ksName'); pg.wait_for_timeout(300)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(300)
+    pg.mouse.move(x + 40, y + 150, steps=12); pg.wait_for_timeout(250)  # keep the cursor off the text
+    pg.keyboard.type("Ada Lovelase", delay=120); pg.wait_for_timeout(450)
+    for _ in range(2): pg.keyboard.press("Backspace"); pg.wait_for_timeout(160)
+    pg.keyboard.type("ce", delay=120); pg.wait_for_timeout(900)
+    # Orbit: the field and buttons stay live from another angle.
+    pg.mouse.move(150, 600, steps=12); pg.mouse.down()
+    pg.mouse.move(190, 590, steps=35); pg.mouse.up(); pg.wait_for_timeout(1000)
+    glide(pg, '#kioskScreen [data-action="confirm"]'); pg.wait_for_timeout(500)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(4800)
 
 def s0439(pg):
     pg.wait_for_timeout(1200)

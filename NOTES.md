@@ -177,8 +177,28 @@ Then:
   starts a drag on it. One guard fixes this:
   `if (event.target !== renderer.domElement) return;`
 - Once the screen had real `<button>`s, I could delete scene 0478's raycaster
-  picking and its table of hand-measured hit rectangles. The rewrite removed
+  picking and its table of hand-measured hit rectangles. The port removed
   646 lines and added 390.
+
+### Text fields work too
+
+0478's confirmation step has a passenger-name `<input>` on the 3D screen.
+Clicking it on the tilted plane focuses it, and the caret, selection, Backspace,
+`:focus` styles, `pattern` validation and `:user-invalid` all behave as they do
+in a normal page. Things to watch for:
+
+- **Key events bubble through the canvas too.** The scene had keyboard shortcuts
+  on the canvas (1–4 pick a destination, Enter continues). The input is inside
+  the canvas, so without a guard typing "2" into the name would also switch the
+  destination. Skip keys whose target is an input:
+  `if (event.target.closest?.("input")) return;`
+- **The caret costs uploads.** While the field has focus, each caret blink
+  repaints the element. I measured 6 uploads of the whole 1024×640 texture in 3 idle
+  seconds. Unfocused and idle: 0.
+- **`pattern` is compiled with the `v` flag**, so a hyphen inside a character
+  class must be written `\-`. My first attempt also sat in a JS template literal, which
+  turned `\-` into `-`. The pattern was then invalid, the browser silently ignored it,
+  and every name passed. Check `input.checkValidity()` with a bad value.
 
 ## 5. MathML inside a texture
 
