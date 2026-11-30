@@ -203,6 +203,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
     </div>
 
     <nav class="toc" aria-label="Scenes">
+      <a href="#s0881">0881 Specimen rack</a>
       <a href="#s0478">0478 Ticket kiosk</a>
       <a href="#s0439">0439 Live captions</a>
       <a href="#s1835">1835 Simpson’s paradox</a>
@@ -212,6 +213,46 @@ screen.updateHitTest(mesh, camera);</code></pre>
   </header>
 
   <main>
+    <section class="scene" id="s0881">
+      <div class="scene-head"><span class="id">scene-expansion-0881</span><h2>Specimen rack: labels that no longer collide</h2></div>
+      <p class="gap">
+        A helper that draws the T/t token circles sets <code>ctx.textAlign = "center"</code> and never
+        resets it. Every <code>fillText</code> after it was positioned for left-aligned text, so on the
+        rule board “CRIMSON PETALS” is centred over the swatch and the token circles, and the right-hand column
+        runs into it. On the plaques, “PHENOTYPE” and the note lose their left half off the edge.
+        In HTML each label sits in its own box. One element’s styles can’t leak into the next element’s position, and
+        the long sentence on the right, too wide for one line at its intended position, wraps on its own.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0881-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original specimen rack: on the rule board the phenotype labels overlap the token circles and the explanation text.">
+          <div class="after"><img src="showcase/img/0881-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten specimen rack: token circles, arrow, swatch and phenotype label laid out in clean rows."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene, from the default camera.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0881-texture-before.jpg" width="1248" height="570" loading="lazy"
+            alt="Original rule board and three plaque textures, with overlapping and cut-off text.">
+          <div class="after"><img src="showcase/img/0881-texture-after.jpg" width="1248" height="570" loading="lazy"
+            alt="Rewritten rule board and plaque textures in HTML."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The rule board and the three specimen plaques.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the text. Positions follow the layout the
+        original coordinates were aiming for. The textures are 1.5× the original resolution. The phenotype tags
+        above the flowers were drawn correctly, so they are still canvas sprites.</p>
+      <div class="links">
+        <a class="live" href="scenes/0881/after.html">Open after (live)</a>
+        <a href="scenes/0881/before.html">Open original</a>
+      </div>
+    </section>
     <section class="scene" id="s0478">
       <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Ticket kiosk: a 3D screen you can click</h2></div>
       <p class="gap">
