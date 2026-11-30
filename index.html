@@ -148,6 +148,7 @@
     .tag.b { left: 10px; background: #a8552fdd; }
     .tag.a { right: 10px; background: #0f7f7add; }
 
+    figure.video video { display: block; width: 100%; height: auto; border-radius: 12px; background: #000; }
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .pair img { display: block; width: 100%; height: auto; border-radius: 10px; }
     .pair .label { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -218,6 +219,13 @@ screen.updateHitTest(mesh, camera);</code></pre>
         real buttons, so hover, focus and the whole select → confirm → print flow work
         directly on the tilted 3D screen and stay in sync with the side panel.
       </p>
+      <figure class="video">
+        <video src="showcase/video/0478-after.mp4" poster="showcase/video/0478-after-poster.jpg"
+          width="1280" height="720" muted loop playsinline controls preload="metadata"
+          aria-label="Screen recording: choosing Harbor City, reviewing and printing a ticket by clicking the 3D kiosk screen"></video>
+        <figcaption>After, 15 s: every click lands on the 3D screen itself, including after orbiting
+          the camera. The side panel follows along because both read the same state.</figcaption>
+      </figure>
       <div class="pair">
         <figure>
           <p class="label b">Before</p>
@@ -249,6 +257,13 @@ screen.updateHitTest(mesh, camera);</code></pre>
         breaks, the same at every second of the timeline. Now the words appear as the shared
         timeline reaches them, and a caption-size control reflows the text. No line breaks are hard-coded.
       </p>
+      <figure class="video">
+        <video src="showcase/video/0439-after.mp4" poster="showcase/video/0439-after-poster.jpg"
+          width="1280" height="720" muted loop playsinline controls preload="metadata"
+          aria-label="Screen recording: the caption screen filling in word by word, then switching between large, small and medium caption sizes"></video>
+        <figcaption>After, 15 s: playing the shared timeline, then switching caption size (L, S, M).
+          The right-hand panel was hidden for the recording.</figcaption>
+      </figure>
       <figure>
         <div class="compare">
           <img src="showcase/img/0439-scene-before.jpg" width="1280" height="720" loading="lazy"
@@ -418,6 +433,17 @@ screen.updateHitTest(mesh, camera);</code></pre>
     support.textContent = htmlInCanvasSupported
       ? "Your browser supports html-in-canvas, so the “Open after (live)” links run the real thing."
       : "Your browser doesn’t support html-in-canvas yet (Chrome 158+ does). The screenshots below show the results; open this page in Chrome to try the live 3D scenes.";
+
+    // Play the recordings while they're on screen, unless the visitor prefers reduced motion.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const io = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) target.play().catch(() => {});
+          else target.pause();
+        }
+      }, { threshold: 0.4 });
+      for (const video of document.querySelectorAll("video")) io.observe(video);
+    }
 
     for (const input of document.querySelectorAll(".compare input")) {
       const box = input.closest(".compare");

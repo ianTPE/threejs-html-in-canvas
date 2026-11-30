@@ -1,0 +1,116 @@
+"""Record the 15-second showcase videos (0478 kiosk, 0439 captions) to MP4.
+
+Drives the After scenes in system Chrome with the GPU enabled, captures frames
+through the CDP screencast, resamples them to 30 fps and encodes H.264 with
+imageio-ffmpeg. A poster JPEG (last frame) is written next to each video.
+
+Needs the local server from the repo root: python3 -m http.server 8478
+Usage: .venv/bin/python scripts/record_videos.py [out_dir=showcase/video] [0478] [0439]
+"""
+import base64, io, sys, time
+import imageio_ffmpeg
+from PIL import Image
+from playwright.sync_api import sync_playwright
+
+FPS = 30
+
+# Headless capture has no OS cursor: draw one, with a ripple on each press.
+CURSOR = r"""
+addEventListener("DOMContentLoaded", () => {
+  const c = document.createElement("div");
+  c.innerHTML = '<svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 2l18 11-8 1.6L9.4 22z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  c.style.cssText = "position:fixed;left:-50px;top:-50px;z-index:2147483647;pointer-events:none;filter:drop-shadow(0 2px 3px #0006)";
+  document.documentElement.append(c);
+  addEventListener("pointermove", (e) => { c.style.left = e.clientX - 3 + "px"; c.style.top = e.clientY - 2 + "px"; }, true);
+  addEventListener("pointerdown", (e) => {
+    const r = document.createElement("div");
+    r.style.cssText = `position:fixed;left:${e.clientX - 18}px;top:${e.clientY - 18}px;width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0004;z-index:2147483646;pointer-events:none;transition:transform .45s ease-out,opacity .45s ease-out`;
+    document.documentElement.append(r);
+    requestAnimationFrame(() => { r.style.transform = "scale(1.8)"; r.style.opacity = "0"; });
+    setTimeout(() => r.remove(), 600);
+  }, true);
+});
+"""
+
+def record(url, script, out, size=(1280, 720), css=None, settle=2500):
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel="chrome", args=["--ignore-gpu-blocklist", "--enable-gpu"])
+        pg = b.new_page(viewport={"width": size[0], "height": size[1]})
+        pg.add_init_script(CURSOR)
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(url); pg.wait_for_timeout(settle)
+        if css: pg.add_style_tag(content=css); pg.wait_for_timeout(200)
+        cdp = pg.context.new_cdp_session(pg)
+        frames = []
+        def on_frame(ev):
+            frames.append((time.monotonic(), ev["data"]))
+            cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
+        cdp.on("Page.screencastFrame", on_frame)
+        cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92,
+                  "maxWidth": size[0], "maxHeight": size[1], "everyNthFrame": 1})
+        t0 = time.monotonic()
+        script(pg)
+        t1 = time.monotonic()
+        cdp.send("Page.stopScreencast")
+        b.close()
+    print(out, "errors:", errs, "raw frames:", len(frames), "dur %.1fs" % (t1 - t0))
+    # Resample to constant FPS: at each tick show the latest frame received.
+    n = int((t1 - t0) * FPS)
+    w = imageio_ffmpeg.write_frames(out, size, fps=FPS, codec="libx264", pix_fmt_out="yuv420p",
+                                    output_params=["-crf", "23", "-preset", "slow", "-movflags", "+faststart"])
+    w.send(None)
+    j, last = 0, None
+    for i in range(n):
+        t = t0 + i / FPS
+        while j < len(frames) and frames[j][0] <= t: j += 1
+        if j:
+            if last is None or last[0] != j:
+                img = Image.open(io.BytesIO(base64.b64decode(frames[j - 1][1]))).convert("RGB")
+                if img.size != size: img = img.resize(size)
+                last = (j, img.tobytes())
+            w.send(last[1])
+    w.close()
+    # Poster: last frame
+    Image.open(io.BytesIO(base64.b64decode(frames[-1][1]))).convert("RGB").save(out.replace(".mp4", "-poster.jpg"), quality=85)
+
+def center(pg, sel):
+    r = pg.locator(sel).first.evaluate("e => { const b = e.getBoundingClientRect(); return [b.x + b.width/2, b.y + b.height/2]; }")
+    return r
+
+def glide(pg, sel, steps=25):
+    x, y = center(pg, sel); pg.mouse.move(x, y, steps=steps); return x, y
+
+def s0478(pg):
+    pg.mouse.move(700, 600)
+    pg.wait_for_timeout(700)
+    for _ in range(3): pg.mouse.wheel(0, -120); pg.wait_for_timeout(90)
+    pg.wait_for_timeout(1000)
+    glide(pg, '#kioskScreen [data-action="destination"][data-index="2"]'); pg.wait_for_timeout(500)
+    glide(pg, '#kioskScreen [data-action="destination"][data-index="1"]'); pg.wait_for_timeout(600)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(1300)
+    glide(pg, '#kioskScreen [data-action="continue"]'); pg.wait_for_timeout(500)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(1300)
+    # Orbit: the screen stays live and clickable from another angle.
+    pg.mouse.move(150, 560, steps=12); pg.mouse.down()
+    pg.mouse.move(195, 545, steps=40); pg.mouse.up(); pg.wait_for_timeout(1200)
+    glide(pg, '#kioskScreen [data-action="confirm"]'); pg.wait_for_timeout(600)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(4500)
+
+def s0439(pg):
+    pg.wait_for_timeout(1200)
+    pg.keyboard.press("3"); pg.wait_for_timeout(2300)
+    pg.click("#play"); pg.wait_for_timeout(4800)
+    pg.click('.caption-size button[data-size="l"]'); pg.wait_for_timeout(2600)
+    pg.click('.caption-size button[data-size="s"]'); pg.wait_for_timeout(2000)
+    pg.click('.caption-size button[data-size="m"]'); pg.wait_for_timeout(1500)
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    out = args.pop(0) if args and not args[0].isdigit() else "showcase/video"
+    which = args or ["0478", "0439"]
+    if "0478" in which:
+        record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4")
+    if "0439" in which:
+        record("http://127.0.0.1:8478/scenes/0439/after.html", s0439, f"{out}/0439-after.mp4",
+               css=".control-panel{visibility:hidden}")
