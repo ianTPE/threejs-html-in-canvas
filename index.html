@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fillText → HTML: AI-generated Three.js scenes, rewritten with html-in-canvas</title>
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Five of them rewritten with Chrome's html-in-canvas, before and after.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f6f4ef, #11161c);
+      --fg: light-dark(#18232d, #e7ecef);
+      --muted: light-dark(#5d6b75, #9aa8b2);
+      --card: light-dark(#fff, #19212a);
+      --line: light-dark(#e2ddd3, #2a3540);
+      --accent: light-dark(#0f7f7a, #5fd0c4);
+      --before: light-dark(#a8552f, #f0a074);
+      --code: light-dark(#eef1ee, #0c1116);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main, header, footer { width: min(1100px, 100% - 40px); margin-inline: auto; }
+    header { padding: 64px 0 24px; }
+    .kicker { color: var(--accent); font-size: 13px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 10px 0 18px; font-size: clamp(32px, 5vw, 54px); line-height: 1.05; letter-spacing: -.03em; text-wrap: balance; }
+    h1 code { font-size: .86em; }
+    .lede { max-width: 760px; margin: 0; font-size: 20px; color: var(--muted); text-wrap: pretty; }
+    .lede strong { color: var(--fg); }
+    code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .9em; }
+    a { color: var(--accent); }
+
+    .support {
+      margin: 28px 0 0;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--muted);
+      border-radius: 10px;
+      background: var(--card);
+      font-size: 15px;
+    }
+    .support[data-ok="true"] { border-left-color: var(--accent); }
+    .support[data-ok="false"] { border-left-color: var(--before); }
+
+    .how { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; margin: 48px 0 8px; }
+    .how p { margin: 0 0 12px; }
+    pre {
+      margin: 0;
+      padding: 18px 20px;
+      overflow-x: auto;
+      border-radius: 12px;
+      background: var(--code);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .comment { color: var(--muted); }
+
+    nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 40px 0 0; padding: 0; list-style: none; }
+    nav.toc a {
+      display: block;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--fg);
+      font-size: 14px;
+      text-decoration: none;
+    }
+    nav.toc a:hover { border-color: var(--accent); }
+
+    section.scene { padding: 56px 0 8px; border-top: 1px solid var(--line); margin-top: 48px; }
+    .scene-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+    .scene-head .id { color: var(--muted); font: 600 14px ui-monospace, monospace; }
+    h2 { margin: 0; font-size: 30px; letter-spacing: -.02em; }
+    .gap { max-width: 780px; margin: 10px 0 20px; font-size: 18px; text-wrap: pretty; }
+    .links { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 0; font-size: 15px; }
+    .links a {
+      padding: 7px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      text-decoration: none;
+    }
+    .links a.live { border-color: var(--accent); font-weight: 650; }
+    .changes {
+      max-width: 780px;
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px dashed var(--line);
+      font-size: 15px;
+      color: var(--muted);
+    }
+    .changes strong { color: var(--fg); }
+
+    /* Before/after: drag (or use the arrow keys on) the slider to wipe between them. */
+    figure { margin: 22px 0 0; }
+    figcaption, .note { margin-top: 8px; color: var(--muted); font-size: 14px; }
+    .compare {
+      --pos: 50%;
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #000;
+      user-select: none;
+    }
+    .compare img { display: block; width: 100%; height: auto; }
+    .compare .after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+    .compare .after img { height: 100%; object-fit: cover; }
+    .compare::after {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0;
+      left: var(--pos);
+      width: 3px;
+      margin-left: -1.5px;
+      background: #fff;
+      box-shadow: 0 0 0 1px #0005;
+      pointer-events: none;
+    }
+    .compare input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    .compare input:focus-visible { opacity: .001; }
+    .compare:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .tag {
+      position: absolute;
+      top: 10px;
+      padding: 3px 10px;
+      border-radius: 6px;
+      color: #fff;
+      font: 700 12px/1.6 system-ui, sans-serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    .tag.b { left: 10px; background: #a8552fdd; }
+    .tag.a { right: 10px; background: #0f7f7add; }
+
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .pair img { display: block; width: 100%; height: auto; border-radius: 10px; }
+    .pair .label { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .pair .label.b { color: var(--before); }
+    .pair .label.a { color: var(--accent); }
+
+    footer { margin-top: 72px; padding: 32px 0 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: 15px; }
+
+    @media (max-width: 760px) {
+      .how, .pair { grid-template-columns: 1fr; }
+      header { padding-top: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="kicker">Three.js × html-in-canvas · v0.1</div>
+    <h1>Replacing <code>fillText</code> textures in AI-generated Three.js scenes with real HTML</h1>
+    <p class="lede">
+      I scanned the 3,445 scenes in
+      <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
+      <strong>1,668 of them (48.4%)</strong> draw their signs, boards and screens with
+      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are five of them rewritten by
+      hand with Chrome’s
+      <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
+      surfaces is ordinary HTML and CSS.
+    </p>
+    <p class="support" id="support" role="status">Checking whether this browser supports html-in-canvas…</p>
+
+    <div class="how">
+      <div>
+        <p>
+          The HTML element becomes a <code>drawable</code> child of the WebGL canvas. When its
+          rendering changes (text, styles, <code>:hover</code>, a class toggle), the browser fires a
+          <code>paint</code> event and the new snapshot is copied into the texture with
+          <code>texElementSubImage2D</code>.
+        </p>
+        <p>
+          Layout, line wrapping, fonts, MathML and tables come from the browser, and
+          <code>updateElementGeometry</code> makes buttons on a tilted 3D plane clickable.
+          The helper is about 100 lines: <a href="lib/html-texture.js"><code>lib/html-texture.js</code></a>.
+        </p>
+      </div>
+<pre><code><span class="comment">// before: ~60 lines of fillText, hand-placed line breaks</span>
+<span class="comment">// after:</span>
+const screen = createHTMLTexture(renderer, el);
+material.map = screen.texture;
+
+<span class="comment">// after each render, for clickable screens:</span>
+screen.updateHitTest(mesh, camera);</code></pre>
+    </div>
+
+    <nav class="toc" aria-label="Scenes">
+      <a href="#s0478">0478 Ticket kiosk</a>
+      <a href="#s0439">0439 Live captions</a>
+      <a href="#s1835">1835 Simpson’s paradox</a>
+      <a href="#s1635">1635 Induction formulas</a>
+      <a href="#s0515">0515 News kiosk</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="scene" id="s0478">
+      <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Ticket kiosk: a 3D screen you can click</h2></div>
+      <p class="gap">
+        The original was already polished, but its 3D screen was a picture: clicks were raycast
+        and matched against hand-measured rectangles. Now the screen is a real HTML form with
+        real buttons, so hover, focus and the whole select → confirm → print flow work
+        directly on the tilted 3D screen and stay in sync with the side panel.
+      </p>
+      <div class="pair">
+        <figure>
+          <p class="label b">Before</p>
+          <img src="showcase/img/0478-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original kiosk: a canvas-drawn destination list on the 3D screen.">
+        </figure>
+        <figure>
+          <p class="label a">After</p>
+          <img src="showcase/img/0478-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten kiosk after clicking Harbor City on the 3D screen: the confirm step with Confirm and print button.">
+        </figure>
+      </div>
+      <p class="note">
+        The still images look alike on purpose; the difference is that the right one was reached by clicking
+        Harbor City <em>on the 3D screen</em>. Open the live version to try it.
+      </p>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the content. Raycaster picking and
+        the rectangle table were removed (390 lines added, 646 removed).</p>
+      <div class="links">
+        <a class="live" href="scenes/0478/after.html">Open after (live)</a>
+        <a href="scenes/0478/before.html">Open original</a>
+      </div>
+    </section>
+
+    <section class="scene" id="s0439">
+      <div class="scene-head"><span class="id">scene-expansion-0439</span><h2>Live captions that are actually live</h2></div>
+      <p class="gap">
+        The projector said “LIVE CAPTIONS”, but it showed one fixed sentence with hand-placed line
+        breaks, the same at every second of the timeline. Now the words appear as the shared
+        timeline reaches them, and a caption-size control reflows the text. No line breaks are hard-coded.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0439-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original caption screen at 08:44: the full sentence on two fixed lines.">
+          <div class="after"><img src="showcase/img/0439-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten caption screen at 08:44: words spoken so far, newest underlined."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene at 08:44. Drag to compare.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0439-texture-before.jpg" width="1280" height="640" loading="lazy"
+            alt="Original caption texture.">
+          <div class="after"><img src="showcase/img/0439-texture-after.jpg" width="1280" height="640" loading="lazy"
+            alt="Rewritten caption texture at 08:45 with the sentence wrapping naturally."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The screen texture itself, at 08:45.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port:</strong> the word-by-word timing and the
+        S/M/L caption-size control are new. The sentence and the rest of the room are unchanged.</p>
+      <div class="links">
+        <a class="live" href="scenes/0439/after.html">Open after (live)</a>
+        <a href="scenes/0439/before.html">Open original</a>
+      </div>
+    </section>
+
+    <section class="scene" id="s1835">
+      <div class="scene-head"><span class="id">scene-expansion-1835</span><h2>Simpson’s paradox: a board that shows the paradox</h2></div>
+      <p class="gap">
+        The whiteboard is the point of the exhibit, but the original summary was hard to draw with
+        <code>fillText</code> and came out wrong. It is now an HTML table built from the scene’s data,
+        with counts, rate bars and the leader per row. The rows the current view isn’t showing fade out.
+        That is a single attribute change, and the texture updates itself.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1835-texture-before.jpg" width="1280" height="400" loading="lazy"
+            alt="Original board: GROUPED rows labelled A 60%/80% and A 80%/70%, POOLED shows only B 66%.">
+          <div class="after"><img src="showcase/img/1835-texture-after.jpg" width="1280" height="400" loading="lazy"
+            alt="Rewritten board: table of Cohort 1, Cohort 2 and All learners with A and B pass rates and the leader."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The whiteboard texture.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1835-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original classroom scene.">
+          <div class="after"><img src="showcase/img/1835-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten classroom: platform labels now show 60%, 80%, 70% in their pass-rate chips."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene. The platform labels’ “PASS RATE” chips now hold the rate.
+          The camera can’t frame the whole board without the HUD or the labels covering it,
+          which is why the texture is shown above.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port (fixes):</strong> the original board’s rows read
+        “A 60% / 80%” and “A 80% / 70%”, mixing per-program and per-cohort rates, and its pooled
+        column left out Program A’s 64%, which is the half of the paradox that matters. The new board
+        derives every number from the scene’s own data. The “PASS RATE” chips were empty and now show the rate.</p>
+      <div class="links">
+        <a class="live" href="scenes/1835/after.html">Open after (live)</a>
+        <a href="scenes/1835/before.html">Open original</a>
+      </div>
+    </section>
+
+    <section class="scene" id="s1635">
+      <div class="scene-head"><span class="id">scene-expansion-1635</span><h2>Induction lab: real math on the chalkboard</h2></div>
+      <p class="gap">
+        <code>fillText</code> can only write a line of characters, so the formulas were flattened into
+        Unicode like <code>B(d) ≈ B₀ / [1 + (d/s)²]</code>. The board is now MathML, with
+        fractions, sub- and superscripts, and sized parentheses, laid out by the browser.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1635-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original chalkboard with one-line Unicode formulas.">
+          <div class="after"><img src="showcase/img/1635-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten chalkboard with typeset fractions for B(d) and V = −K dΦ/dt."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene. The HUD on the right still shows the one-line form for contrast.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/1635-texture-before.jpg" width="1200" height="500" loading="lazy"
+            alt="Original chalkboard texture.">
+          <div class="after"><img src="showcase/img/1635-texture-after.jpg" width="1200" height="500" loading="lazy"
+            alt="Rewritten chalkboard texture in MathML."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The chalkboard texture.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the formulas’ content. The voltage graph is still a canvas drawing.</p>
+      <div class="links">
+        <a class="live" href="scenes/1635/after.html">Open after (live)</a>
+        <a href="scenes/1635/before.html">Open original</a>
+      </div>
+    </section>
+
+    <section class="scene" id="s0515">
+      <div class="scene-head"><span class="id">scene-expansion-0515</span><h2>News kiosk: a newspaper you could read</h2></div>
+      <p class="gap">
+        Body copy is the hardest thing to fake with <code>fillText</code>, so the original printed grey
+        bars where the article should be. The newspaper and the LOCAL LIFE sheets are now
+        HTML: three justified, hyphenated columns, a drop cap, a callout box, and real listings.
+      </p>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0515-texture-before.jpg" width="746" height="440" loading="lazy"
+            alt="Original paper textures: headline over three columns of grey bars; LOCAL LIFE with grey bars.">
+          <div class="after"><img src="showcase/img/0515-texture-after.jpg" width="746" height="440" loading="lazy"
+            alt="Rewritten paper textures: a full three-column article and six LOCAL LIFE listings."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>The paper textures.</figcaption>
+      </figure>
+      <figure>
+        <div class="compare">
+          <img src="showcase/img/0515-scene-before.jpg" width="1280" height="720" loading="lazy"
+            alt="Original kiosk view.">
+          <div class="after"><img src="showcase/img/0515-scene-after.jpg" width="1280" height="720" loading="lazy"
+            alt="Rewritten kiosk view."></div>
+          <span class="tag b">Before</span><span class="tag a">After</span>
+          <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
+        </div>
+        <figcaption>In the scene, from the closest view the camera allows. At this size the
+          difference is subtle, and the bold fake lines arguably read more like “newspaper”.</figcaption>
+      </figure>
+      <p class="changes"><strong>Changes beyond the port (fix):</strong> the original stretched an
+        800×1050 texture onto a wider-than-tall plane. The HTML is sized to the plane’s aspect.
+        The article text is new, since the original had none.</p>
+      <div class="links">
+        <a class="live" href="scenes/0515/after.html">Open after (live)</a>
+        <a href="scenes/0515/before.html">Open original</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Scenes adapted from <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>
+      (MIT, © 2026 CCORE; see <a href="LICENSE-ccore">LICENSE-ccore</a>). Rewrites and code are MIT (<a href="LICENSE">LICENSE</a>).
+      The 48.4% figure comes from <a href="scripts/scan.py"><code>scripts/scan.py</code></a>.
+      Every “before” page is the original scene, unmodified.
+    </p>
+  </footer>
+
+  <script>
+    // Same check as lib/html-texture.js, inlined so this page needs no three.js.
+    const htmlInCanvasSupported =
+      "requestPaint" in HTMLCanvasElement.prototype &&
+      typeof WebGL2RenderingContext !== "undefined" &&
+      "texElementSubImage2D" in WebGL2RenderingContext.prototype;
+
+    const support = document.querySelector("#support");
+    support.dataset.ok = htmlInCanvasSupported;
+    support.textContent = htmlInCanvasSupported
+      ? "Your browser supports html-in-canvas, so the “Open after (live)” links run the real thing."
+      : "Your browser doesn’t support html-in-canvas yet (Chrome 158+ does). The screenshots below show the results; open this page in Chrome to try the live 3D scenes.";
+
+    for (const input of document.querySelectorAll(".compare input")) {
+      const box = input.closest(".compare");
+      const update = () => box.style.setProperty("--pos", `${input.value}%`);
+      input.addEventListener("input", update);
+      update();
+    }
+  </script>
+</body>
+</html>

@@ -4,6 +4,8 @@
 
 完整企劃見 [PLAN.md](PLAN.md)。
 
+**展示頁：** [`index.html`](index.html)，五個場景的 Before / After 對照與即時版連結（英文）。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
+
 ## 致謝與授權
 
 場景改編自 [ccore/ThreeJS-3D-Scenes-v2](https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2)（MIT License，Copyright (c) 2026 CCORE）。原授權檔見 [LICENSE-ccore](LICENSE-ccore)，取自該資料集 commit [`370b2cf`](https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2/blob/370b2cf95727666a3ac570f7fdb3f63f4552d382/LICENSE)。
