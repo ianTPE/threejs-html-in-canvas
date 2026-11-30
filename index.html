@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>fillText → HTML: AI-generated Three.js scenes, rewritten with html-in-canvas</title>
-  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw their text with ctx.fillText. Seven of them rewritten with Chrome's html-in-canvas, before and after, including scenes where the canvas text is visibly broken.">
+  <title>Replacing fillText textures with HTML in Three.js (html-in-canvas)</title>
+  <meta name="description" content="48.4% of 3,445 AI-generated Three.js scenes draw text with ctx.fillText. I rewrote seven of them with Chrome's html-in-canvas, before and after, including scenes where the canvas text was broken.">
   <style>
     :root {
       color-scheme: light dark;
@@ -170,33 +170,33 @@
     <p class="lede">
       I scanned the 3,445 scenes in
       <a href="https://huggingface.co/datasets/ccore/ThreeJS-3D-Scenes-v2">ccore/ThreeJS-3D-Scenes-v2</a>.
-      <strong>1,668 of them (48.4%)</strong> draw their signs, boards and screens with
-      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. Here are seven of them rewritten by
-      hand with Chrome’s
+      <strong>1,668 of them (48.4%)</strong> draw their signs and boards with
+      <code>ctx.fillText()</code> into a <code>CanvasTexture</code>. I rewrote seven of them by hand
+      using Chrome’s
       <a href="https://github.com/WICG/html-in-canvas">html-in-canvas</a>, so the text on the 3D
-      surfaces is ordinary HTML and CSS. In the first six you can see the difference: labels that
-      overlap or are cut off, a card drawn off the edge of its board (now a list you scroll on the 3D board),
-      math that <code>fillText</code> can’t typeset, a table, and an article the original faked with grey bars.
-      The first three came from a
+      surfaces is regular HTML and CSS. The first three came from a
       <a href="scripts/find_broken_text.py">scan</a> that flagged 109 scenes for overlapping, cut-off or
-      squashed text (not all of them real problems; I checked these by eye). The last one adds something <code>fillText</code> can’t do at all: a text field you type into on
-      the 3D screen.
+      squashed text (not all of them real problems; I checked these by eye): labels printed on top of each
+      other, headings that collide, and a card drawn off the bottom of its board (now a scrollable list).
+      The next three replace things <code>fillText</code> handles poorly: math formulas, a summary table,
+      and a newspaper article the original faked with grey bars. The last one adds something
+      <code>fillText</code> can’t do at all: a text field you can type into directly on the 3D screen.
     </p>
-    <p class="support" id="support" role="status">Checking whether this browser supports html-in-canvas…</p>
+    <p class="support" id="support" role="status">Checking for html-in-canvas support…</p>
 
     <div class="how">
       <div>
         <p>
-          The HTML element becomes a <code>drawable</code> child of the WebGL canvas. When its
-          rendering changes (text, styles, <code>:hover</code>, a class toggle), the browser fires a
-          <code>paint</code> event and the new snapshot is copied into the texture with
+          Each HTML element sits inside the WebGL canvas as a <code>drawable</code> child. Whenever it
+          repaints (text changes, styles, <code>:hover</code>, a class toggle), the browser fires a
+          <code>paint</code> event and I copy the new snapshot into the texture with
           <code>texElementSubImage2D</code>.
         </p>
         <p>
-          Layout, line wrapping, fonts, MathML and tables come from the browser, and
-          <code>updateElementGeometry</code> makes buttons on a tilted 3D plane clickable.
-          The helper is about 120 lines plus a fallback: <a href="lib/html-texture.js"><code>lib/html-texture.js</code></a>.
-          What went wrong along the way is in <a href="NOTES.md">the technical notes</a>.
+          The browser handles layout, wrapping, fonts, MathML and tables, and
+          <code>updateElementGeometry</code> lets you click buttons on a tilted 3D plane.
+          The helper is about 120 lines plus a fallback in <a href="lib/html-texture.js"><code>lib/html-texture.js</code></a>.
+          I wrote up the snags I hit in <a href="NOTES.md">the technical notes</a>.
         </p>
       </div>
 <pre><code><span class="comment">// before: ~60 lines of fillText, hand-placed line breaks</span>
@@ -221,21 +221,21 @@ screen.updateHitTest(mesh, camera);</code></pre>
 
   <main>
     <section class="scene" id="s0881">
-      <div class="scene-head"><span class="id">scene-expansion-0881</span><h2>Specimen rack: labels that no longer collide</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-0881</span><h2>The specimen rack labels were printed on top of each other</h2></div>
       <p class="gap">
         A helper that draws the T/t token circles sets <code>ctx.textAlign = "center"</code> and never
-        resets it. Every <code>fillText</code> after it was positioned for left-aligned text, so on the
-        rule board “CRIMSON PETALS” is centred over the swatch and the token circles, and the right-hand column
-        runs into it. On the plaques, “PHENOTYPE” and the note lose their left half off the edge.
-        In HTML each label sits in its own box. One element’s styles can’t leak into the next element’s position, and
-        the long sentence on the right, too wide for one line at its intended position, wraps on its own.
+        resets it. Every <code>fillText</code> after that assumed left-aligned text, so on the rule board
+        “CRIMSON PETALS” ends up centred over the swatch and token circles, and the right-hand column
+        runs into it. On the plaques, “PHENOTYPE” and the note get cut off on the left.
+        In HTML each label is its own box, so styles can’t leak into the next label, and the long sentence
+        on the right wraps on its own.
       </p>
       <figure>
         <div class="compare">
           <img src="showcase/img/0881-scene-before.jpg" width="1280" height="720" loading="lazy"
             alt="Original specimen rack: on the rule board the phenotype labels overlap the token circles and the explanation text.">
           <div class="after"><img src="showcase/img/0881-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten specimen rack: token circles, arrow, swatch and phenotype label laid out in clean rows."></div>
+            alt="Rewritten specimen rack: token circles, arrow, swatch and phenotype label in separate rows."></div>
           <span class="tag b">Before</span><span class="tag a">After</span>
           <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
         </div>
@@ -252,21 +252,21 @@ screen.updateHitTest(mesh, camera);</code></pre>
         </div>
         <figcaption>The rule board and the three specimen plaques.</figcaption>
       </figure>
-      <p class="changes"><strong>Changes beyond the port:</strong> none to the text. Positions follow the layout the
-        original coordinates were aiming for. The textures are 1.5× the original resolution. The phenotype tags
-        above the flowers were drawn correctly, so they are still canvas sprites.</p>
+      <p class="changes"><strong>Changes beyond the port:</strong> I didn’t change the text. Positions follow what the
+        original coordinates were trying to do. The textures are 1.5× the original resolution, and the phenotype tags
+        above the flowers were already drawn properly, so I left them as canvas sprites.</p>
       <div class="links">
         <a class="live" href="scenes/0881/after.html">Open after (live)</a>
         <a href="scenes/0881/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s1986">
-      <div class="scene-head"><span class="id">scene-expansion-1986</span><h2>Reaction benches: headings that make room</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-1986</span><h2>The bench subtitles printed over the titles</h2></div>
       <p class="gap">
         Each bench heading draws its title at x=54 and the subtitle at a fixed x=258. “COEFFICIENT BENCH” and
-        “SUBSCRIPT BENCH” are both wider than that, so each subtitle is printed over the end of its title. The
-        product label “HYDROGEN PEROXIDE · DIFFERENT SUBSTANCE” is wider than its pill and is cut off at both
-        ends. In HTML the subtitle simply follows the title, and the label wraps onto a second line.
+        “SUBSCRIPT BENCH” are both too wide for that gap, so each subtitle lands on top of its title. The
+        product label “HYDROGEN PEROXIDE · DIFFERENT SUBSTANCE” is wider than its pill and gets cut off at both
+        ends. In HTML the subtitle sits after the title, and the label wraps onto a second line.
       </p>
       <figure>
         <div class="compare">
@@ -277,8 +277,8 @@ screen.updateHitTest(mesh, camera);</code></pre>
           <span class="tag b">Before</span><span class="tag a">After</span>
           <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
         </div>
-        <figcaption>In the scene, default camera, cropped to the two benches at 2× (the page title, which overlaps
-          the left bench, is hidden for this crop).</figcaption>
+        <figcaption>In the scene, default camera, cropped to the two benches at 2× (I hid the page title, which overlaps
+          the left bench, for this crop).</figcaption>
       </figure>
       <figure>
         <div class="compare">
@@ -292,7 +292,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <figcaption>The two bench headings and the product label.</figcaption>
       </figure>
       <p class="changes"><strong>Changes beyond the port:</strong> none to the text. The textures are 1.5× the original
-        resolution. Formulas, counters and signs were drawn correctly and are still canvas. The original’s scroll-to-zoom
+        resolution. Formulas, counters and signs were already drawn properly, so I left them as canvas. The original’s scroll-to-zoom
         doesn’t move the camera until you press Reset view (the wheel sets a target distance only that button applies); I left that as it was.</p>
       <div class="links">
         <a class="live" href="scenes/1986/after.html">Open after (live)</a>
@@ -300,21 +300,21 @@ screen.updateHitTest(mesh, camera);</code></pre>
       </div>
     </section>
     <section class="scene" id="s0959">
-      <div class="scene-head"><span class="id">scene-expansion-0959</span><h2>Island divergence: the third island scrolls into view</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-0959</span><h2>The third island card fell off the bottom of the board</h2></div>
       <p class="gap">
-        The concept-map board places three island cards 132px apart, starting at y=154 on a 450px canvas
-        whose bottom 61px is a footer band. The second card runs into the footer, and the third,
-        “COASTAL ISLAND”, is drawn entirely below the board. Its dashed line disappears under the footer.
-        Three cards don’t fit in that space at a readable size, so in HTML the island column scrolls. Turn
-        the mouse wheel over the board in the 3D scene and the list scrolls there, and the dashed dispersal
-        lines follow the cards. The scene’s own wheel-to-zoom ignores wheel events that land on the board.
+        The concept-map board puts three island cards 132px apart, starting at y=154 on a 450px canvas
+        with a 61px footer at the bottom. The second card runs into the footer, and the third one,
+        “COASTAL ISLAND”, is drawn completely below the board, with its dashed line disappearing under
+        the footer. Three cards won’t fit there at a readable size, so in HTML I made the island column
+        scrollable. Scrolling the mouse wheel over the board in the 3D scene scrolls the list, and the
+        dashed dispersal lines track the cards. The scene’s wheel-to-zoom ignores wheel events over the board.
       </p>
       <figure class="video">
         <video src="showcase/video/0959-after.mp4" poster="showcase/video/0959-after-poster.jpg"
           width="1280" height="720" muted loop playsinline controls preload="metadata"
           aria-label="Screen recording: zooming in on the island divergence board and scrolling its island list with the mouse wheel, revealing Coastal Island"></video>
         <figcaption>After, 12 s: zoom and pan to the board, then scroll the island list on the 3D board with the
-          wheel. The page’s side panels are hidden for this recording so they don’t cover the board.</figcaption>
+          wheel. I hid the page’s side panels for this recording so they wouldn’t cover the board.</figcaption>
       </figure>
       <figure>
         <div class="compare">
@@ -325,22 +325,22 @@ screen.updateHitTest(mesh, camera);</code></pre>
           <span class="tag b">Before</span><span class="tag a">After</span>
           <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
         </div>
-        <figcaption>The board texture. After is shown scrolled to the end, where Coastal Island is.</figcaption>
+        <figcaption>The board texture. After is scrolled to the bottom, where Coastal Island is.</figcaption>
       </figure>
       <p class="changes"><strong>Changes beyond the port:</strong> none to the text. The island column
-        scrolls, with a fade at the bottom while there is more below. The four population panels were drawn
-        correctly and are still canvas.</p>
+        scrolls, with a fade at the bottom when there’s more below. The four population panels were already
+        drawn properly, so I left them as canvas.</p>
       <div class="links">
         <a class="live" href="scenes/0959/after.html">Open after (live)</a>
         <a href="scenes/0959/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s1635">
-      <div class="scene-head"><span class="id">scene-expansion-1635</span><h2>Induction lab: real math on the chalkboard</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-1635</span><h2>Chalkboard formulas in MathML instead of Unicode</h2></div>
       <p class="gap">
-        <code>fillText</code> can only write a line of characters, so the formulas were flattened into
-        Unicode like <code>B(d) ≈ B₀ / [1 + (d/s)²]</code>. The board is now MathML, with
-        fractions, sub- and superscripts, and sized parentheses, laid out by the browser.
+        <code>fillText</code> only draws a flat line of characters, so the original squeezed the formulas
+        into Unicode like <code>B(d) ≈ B₀ / [1 + (d/s)²]</code>. The chalkboard is now MathML, so the
+        browser lays out the fractions, subscripts, superscripts and sized parentheses itself.
       </p>
       <figure>
         <div class="compare">
@@ -351,7 +351,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
           <span class="tag b">Before</span><span class="tag a">After</span>
           <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
         </div>
-        <figcaption>In the scene. The HUD on the right still shows the one-line form for contrast.</figcaption>
+        <figcaption>In the scene. The HUD on the right still shows the one-line form for comparison.</figcaption>
       </figure>
       <figure>
         <div class="compare">
@@ -364,22 +364,22 @@ screen.updateHitTest(mesh, camera);</code></pre>
         </div>
         <figcaption>The chalkboard texture.</figcaption>
       </figure>
-      <p class="changes"><strong>Changes beyond the port:</strong> none to the formulas’ content. The voltage graph is still a canvas drawing.</p>
+      <p class="changes"><strong>Changes beyond the port:</strong> none to the formulas’ content. The voltage graph is still drawn on a canvas.</p>
       <div class="links">
         <a class="live" href="scenes/1635/after.html">Open after (live)</a>
         <a href="scenes/1635/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s1835">
-      <div class="scene-head"><span class="id">scene-expansion-1835</span><h2>Simpson’s paradox: the summary as a real table</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-1835</span><h2>The Simpson’s paradox whiteboard as an HTML table</h2></div>
       <p class="gap">
-        A table is where <code>fillText</code> gets tedious: every cell needs its own x and y, and the columns
-        only line up if you measure each one. The original whiteboard attempted a two-column summary and
-        came out wrong. The board is now an HTML <code>&lt;table&gt;</code> built from the scene’s data. Its
-        columns line up on their own, with tabular figures, a count and a rate bar in every cell, and the leader
-        per row. The rows the current view isn’t showing fade out. That is a single attribute change, and the
-        texture updates itself. To be fair to the original: part of this before/after gap is my redesign of
-        the board’s content, not only the switch to HTML (see the fixes below).
+        Drawing tables with <code>fillText</code> is tedious: every cell needs its own x and y, and columns
+        only line up if you measure them. The original whiteboard tried a two-column summary and got the
+        labels wrong. I replaced it with an HTML <code>&lt;table&gt;</code> built from the scene’s data,
+        with tabular figures, a count and rate bar in each cell, and the leader per row. Switching views
+        fades out the inactive rows with a single attribute change, and the texture repaints on its own.
+        To be fair to the original, part of this before/after gap is my redesign of the board’s content
+        rather than the switch to HTML (see the fixes below).
       </p>
       <figure>
         <div class="compare">
@@ -401,25 +401,25 @@ screen.updateHitTest(mesh, camera);</code></pre>
           <span class="tag b">Before</span><span class="tag a">After</span>
           <input type="range" min="0" max="100" value="50" aria-label="Before/after divider">
         </div>
-        <figcaption>In the scene. The platform labels’ “PASS RATE” chips now hold the rate.
-          The camera can’t frame the whole board without the HUD or the labels covering it,
+        <figcaption>In the scene. The platform labels’ “PASS RATE” chips now show the rate.
+          The camera can’t frame the whole board without the HUD or labels getting in the way,
           which is why the texture is shown above.</figcaption>
       </figure>
       <p class="changes"><strong>Changes beyond the port (fixes):</strong> the original board’s rows read
         “A 60% / 80%” and “A 80% / 70%”, mixing per-program and per-cohort rates, and its pooled
         column left out Program A’s 64%, which is the half of the paradox that matters. The new board
-        derives every number from the scene’s own data. The “PASS RATE” chips were empty and now show the rate.</p>
+        computes every number from the scene’s own data. The “PASS RATE” chips were empty and now show the rate.</p>
       <div class="links">
         <a class="live" href="scenes/1835/after.html">Open after (live)</a>
         <a href="scenes/1835/before.html">Open original</a>
       </div>
     </section>
     <section class="scene" id="s0515">
-      <div class="scene-head"><span class="id">scene-expansion-0515</span><h2>News kiosk: a newspaper you could read</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-0515</span><h2>Actual text on the news kiosk newspaper</h2></div>
       <p class="gap">
-        Body copy is the hardest thing to fake with <code>fillText</code>, so the original printed grey
-        bars where the article should be. The newspaper and the LOCAL LIFE sheets are now
-        HTML: three justified, hyphenated columns, a drop cap, a callout box, and real listings.
+        Body text is awkward to lay out with <code>fillText</code>, so the original just drew grey
+        bars where the article should be. The newspaper and the LOCAL LIFE sheets are now HTML, with
+        three justified, hyphenated columns, a drop cap, a callout box and actual listings.
       </p>
       <figure>
         <div class="compare">
@@ -445,7 +445,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
           difference is subtle, and the bold fake lines arguably read more like “newspaper”.</figcaption>
       </figure>
       <p class="changes"><strong>Changes beyond the port (fix):</strong> the original stretched an
-        800×1050 texture onto a wider-than-tall plane. The HTML is sized to the plane’s aspect.
+        800×1050 texture onto a wider-than-tall plane. I sized the HTML to match the plane’s aspect ratio.
         The article text is new, since the original had none.</p>
       <div class="links">
         <a class="live" href="scenes/0515/after.html">Open after (live)</a>
@@ -453,16 +453,16 @@ screen.updateHitTest(mesh, camera);</code></pre>
       </div>
     </section>
     <section class="scene" id="s0478">
-      <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Ticket kiosk: type your name on the 3D screen</h2></div>
+      <div class="scene-head"><span class="id">scene-expansion-0478</span><h2>Typing a name into the 3D ticket kiosk</h2></div>
       <p class="gap">
-        The original screen was already clickable: each click was raycast onto the texture and matched
-        against a table of hand-measured button rectangles. What it couldn’t do is take text. The rewritten
-        screen is an HTML form, so the confirmation step now has a real <code>&lt;input&gt;</code> for the
-        passenger name, typed straight onto the tilted 3D screen. The caret, selection, Backspace and focus
-        ring come from the browser, and so do validation (<code>pattern</code>, <code>:user-invalid</code>,
-        Confirm stays disabled until the name is valid) and autofill. With <code>fillText</code> you would be
-        writing a text editor. The name is printed on the ticket. Hit testing also moved to the browser
-        (<code>updateElementGeometry</code>), so the raycaster and the rectangle table are gone.
+        The original screen was already clickable: it raycast each click onto the texture and checked it
+        against a table of hand-measured button rectangles. It couldn’t take text input, though. The rewritten
+        screen is an HTML form, so the confirmation step has an <code>&lt;input&gt;</code> for the passenger
+        name that you type into right on the tilted 3D screen. The browser handles the caret, selection,
+        Backspace, focus ring and validation (<code>pattern</code>, <code>:user-invalid</code>,
+        keeping Confirm disabled until the name is valid). Doing that with <code>fillText</code> would mean
+        building a text editor. The name also prints on the ticket. Hit testing moved to
+        <code>updateElementGeometry</code>, so I deleted the raycaster and the rectangle table.
       </p>
       <figure class="video">
         <video src="showcase/video/0478-after.mp4" poster="showcase/video/0478-after-poster.jpg"
@@ -487,11 +487,11 @@ screen.updateHitTest(mesh, camera);</code></pre>
         Both kiosks can be clicked. Only the rewritten one can be typed into.
       </p>
       <p class="changes"><strong>Changes beyond the port:</strong> the passenger name field is new, along with
-        the name on the completed screen and the printed ticket. The ticket itself is still a canvas drawing. Its “ONE WAY · TODAY” label, which the original drew
-        left-aligned from x=835 and so ran off the ticket’s right edge, is now right-aligned. The block code,
-        whose last row ran past the bottom edge, is smaller and fits. Printing now feeds the ticket out of the
+        the name on the completed screen and the printed ticket. The ticket itself is still drawn on a canvas. Its “ONE WAY · TODAY” label, which the original drew
+        left-aligned from x=835 so it ran off the ticket’s right edge, is now right-aligned. The block code,
+        whose last row ran past the bottom edge, is smaller so it fits. Printing now feeds the ticket out of the
         slot (clipped at the slot) instead of stretching it vertically from 2% to full height.
-        Raycaster picking and the rectangle table were removed. The port alone was 390 lines added and 646 removed.</p>
+        I removed the raycaster picking and rectangle table. The port alone was 390 lines added and 646 removed.</p>
       <div class="links">
         <a class="live" href="scenes/0478/after.html">Open after (live)</a>
         <a href="scenes/0478/before.html">Open original</a>
@@ -518,8 +518,8 @@ screen.updateHitTest(mesh, camera);</code></pre>
     const support = document.querySelector("#support");
     support.dataset.ok = htmlInCanvasSupported;
     support.textContent = htmlInCanvasSupported
-      ? "Your browser supports html-in-canvas, so the “Open after (live)” links run the real thing."
-      : "Your browser doesn’t support html-in-canvas yet (Chrome 158+ does). The screenshots below show the results; open this page in Chrome to try the live 3D scenes.";
+      ? "This browser supports html-in-canvas, so the “Open after (live)” links work."
+      : "This browser doesn’t support html-in-canvas yet (Chrome 158+ does). The screenshots below show what it looks like; open this page in Chrome to try the live scenes.";
 
     // Play the recordings while they're on screen, unless the visitor prefers reduced motion.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
