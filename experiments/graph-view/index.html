@@ -51,23 +51,42 @@
     }
     #search input:focus { border-color: #7c8cff; }
     #search output { font-size: 12.5px; color: #8a90a0; }
-    #history { position: fixed; left: 16px; top: 54px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; max-width: 520px; }
-    #history:empty { display: none; }
-    #history .item { display: inline-flex; align-items: center; border-radius: 99px; background: #1f232b; border: 1px solid #343a46; }
-    #history .item button { all: unset; cursor: pointer; font-size: 12.5px; color: #b9bfcc; padding: 3px 4px 3px 10px; }
-    #history .item button.remove { padding: 3px 9px 3px 4px; color: #6f7686; }
-    #history .item button:hover { color: #fff; }
-    #history .item button:focus-visible, #history .clear:focus-visible { outline: 2px solid #7c8cff; border-radius: 99px; }
-    #history .clear { all: unset; cursor: pointer; font-size: 12px; color: #6f7686; padding: 3px 6px; }
-    #history .clear:hover { color: #c8ccd6; }
+    /* Recent searches: a dropdown under the box, only while it has focus. */
+    #search .box { position: relative; }
+    #search input[aria-expanded="true"] { border-radius: 10px 10px 0 0; border-bottom-color: #2b3140; }
+    #history {
+      position: absolute; left: 0; right: 0; top: 100%; margin: 0; padding: 4px 0;
+      list-style: none; background: #1f232b; border: 1px solid #7c8cff; border-top: none;
+      border-radius: 0 0 10px 10px; box-shadow: 0 10px 24px #0007;
+    }
+    #history[hidden] { display: none; }
+    #history li[role="option"] {
+      display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px;
+      font-size: 13.5px; color: #c8ccd6; cursor: pointer;
+    }
+    #history li[role="option"] svg { flex: none; color: #6f7686; }
+    #history li[role="option"] span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #history li[role="option"]:hover, #history li[aria-selected="true"] { background: #2b3140; color: #fff; }
+    #history .remove {
+      all: unset; visibility: hidden; cursor: pointer; padding: 0 6px; border-radius: 6px;
+      font-size: 15px; line-height: 20px; color: #8a90a0;
+    }
+    #history li:hover .remove, #history li[aria-selected="true"] .remove { visibility: visible; }
+    #history .remove:hover { color: #fff; background: #3a4150; }
+    #history .footer { display: flex; justify-content: flex-end; padding: 4px 10px 2px; border-top: 1px solid #2b3140; margin-top: 4px; }
+    #history .clear { all: unset; cursor: pointer; font-size: 12px; color: #8a90a0; padding: 2px 4px; border-radius: 6px; }
+    #history .clear:hover { color: #fff; }
   </style>
 </head>
 <body>
   <div id="search">
-    <input type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" spellcheck="false">
+    <div class="box">
+      <input type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="history">
+      <ul id="history" role="listbox" aria-label="Recent searches" hidden></ul>
+    </div>
     <output aria-live="polite"></output>
   </div>
-  <nav id="history" aria-label="Recent searches"></nav>
   <div id="hud"><b>Enter</b> in search jumps to the next match · <b>Drag a card</b> to bring it forward and pin it · <b>drag the background</b> to orbit · <b>scroll</b> to zoom · <b>click a card</b> to put it on top and show its links · <b>★</b> to star · <b>Esc</b> to clear</div>
   <script type="module">
     import * as THREE from "three";
@@ -266,58 +285,111 @@
       searchCount.textContent = `${current + 1} / ${matches.length}`;
       bringForward(i);
     }
-    searchInput.addEventListener("input", runSearch);
-    searchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); remember(); nextMatch(e.shiftKey ? -1 : 1); }
-    });
-    searchInput.addEventListener("blur", () => remember());
-
     // ---- Search history: recent searches that found something, newest first ----
+    // Shown as a dropdown under the box only while it has focus, like a search
+    // engine's: filtered by what's typed, arrow keys to pick, Esc to close.
     const HISTORY_KEY = "graph-view-search-history";
     const HISTORY_MAX = 8;
     const historyEl = document.getElementById("history");
     let history = [];
     try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch {}
+    let shown = [], active = -1;
+    const CLOCK = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
     function saveHistory() {
       try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch {}
-      renderHistory();
     }
     function remember() {
       const q = searchInput.value.trim();
       if (!q || !matches.length) return;
-      const next = [q, ...history.filter((h) => h.toLowerCase() !== q.toLowerCase())].slice(0, HISTORY_MAX);
-      // No re-render when nothing changed: the blur from clicking a × would
-      // otherwise rebuild the buttons and swallow that click.
-      if (next.join("\n") === history.join("\n")) return;
-      history = next;
+      history = [q, ...history.filter((h) => h.toLowerCase() !== q.toLowerCase())].slice(0, HISTORY_MAX);
       saveHistory();
     }
-    function renderHistory() {
+    function setActive(k) {
+      active = k;
+      historyEl.querySelectorAll('[role="option"]').forEach((li, j) => li.setAttribute("aria-selected", String(j === k)));
+      if (k >= 0) searchInput.setAttribute("aria-activedescendant", `history-${k}`);
+      else searchInput.removeAttribute("aria-activedescendant");
+    }
+    function closeHistory() {
+      historyEl.hidden = true;
+      searchInput.setAttribute("aria-expanded", "false");
+      setActive(-1);
+    }
+    function openHistory() {
+      if (document.activeElement !== searchInput) return;
+      const typed = searchInput.value.trim().toLowerCase();
+      shown = history.filter((h) => !typed || (h.toLowerCase().includes(typed) && h.toLowerCase() !== typed));
+      if (!shown.length) { closeHistory(); return; }
       historyEl.replaceChildren();
-      for (const q of history) {
-        const item = document.createElement("span");
-        item.className = "item";
-        const run = document.createElement("button");
-        run.textContent = q;
-        run.title = `Search for “${q}”`;
-        run.addEventListener("click", () => { searchInput.value = q; runSearch(); remember(); searchInput.focus(); });
+      shown.forEach((q, k) => {
+        const li = document.createElement("li");
+        li.id = `history-${k}`;
+        li.setAttribute("role", "option");
+        li.innerHTML = CLOCK;
+        const text = document.createElement("span");
+        text.textContent = q;
         const remove = document.createElement("button");
         remove.className = "remove";
+        remove.tabIndex = -1;
         remove.textContent = "×";
         remove.setAttribute("aria-label", `Remove “${q}” from history`);
-        remove.addEventListener("click", () => { history = history.filter((h) => h !== q); saveHistory(); });
-        item.append(run, remove);
-        historyEl.append(item);
-      }
-      if (history.length) {
-        const clear = document.createElement("button");
-        clear.className = "clear";
-        clear.textContent = "clear";
-        clear.addEventListener("click", () => { history = []; saveHistory(); });
-        historyEl.append(clear);
-      }
+        remove.addEventListener("click", (e) => {
+          e.stopPropagation();
+          history = history.filter((h) => h !== q);
+          saveHistory();
+          openHistory();
+        });
+        li.append(text, remove);
+        li.addEventListener("click", () => useHistory(q));
+        li.addEventListener("mousemove", () => { if (active !== k) setActive(k); });
+        historyEl.append(li);
+      });
+      const footer = document.createElement("li");
+      footer.className = "footer";
+      footer.setAttribute("role", "presentation");
+      const clear = document.createElement("button");
+      clear.className = "clear";
+      clear.tabIndex = -1;
+      clear.textContent = "Clear history";
+      clear.addEventListener("click", () => { history = []; saveHistory(); closeHistory(); });
+      footer.append(clear);
+      historyEl.append(footer);
+      historyEl.hidden = false;
+      searchInput.setAttribute("aria-expanded", "true");
+      setActive(-1);
     }
-    renderHistory();
+    function useHistory(q) {
+      searchInput.value = q;
+      runSearch();
+      remember();
+      closeHistory();
+    }
+    // Clicks in the dropdown must not take focus from the box (that would close it).
+    historyEl.addEventListener("mousedown", (e) => e.preventDefault());
+
+    searchInput.addEventListener("focus", openHistory);
+    searchInput.addEventListener("input", () => { runSearch(); openHistory(); });
+    searchInput.addEventListener("blur", () => { remember(); closeHistory(); });
+    searchInput.addEventListener("keydown", (e) => {
+      const open = !historyEl.hidden;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!open) { openHistory(); return; }
+        const n = shown.length, step = e.key === "ArrowDown" ? 1 : -1;
+        setActive(active < 0 ? (step > 0 ? 0 : n - 1) : (active + step + n) % n);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (open && active >= 0) { useHistory(shown[active]); return; }
+        closeHistory();
+        remember();
+        nextMatch(e.shiftKey ? -1 : 1);
+      } else if (e.key === "Escape" && open) {
+        e.preventDefault();
+        e.stopPropagation(); // only close the dropdown; a second Esc clears the search
+        closeHistory();
+      }
+    });
 
     select(null);
     addEventListener("keydown", (e) => {
