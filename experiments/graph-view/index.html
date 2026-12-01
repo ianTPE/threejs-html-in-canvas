@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Graph view with HTML note cards · html-in-canvas</title>
+  <script type="importmap">
+    { "imports": {
+        "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    } }
+  </script>
+  <style>
+    html, body { margin: 0; height: 100%; background: #14161b; color: #d9dce3; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    #hud { position: fixed; left: 16px; bottom: 14px; font-size: 12px; color: #8a90a0; pointer-events: none; }
+    #hud b { color: #c8ccd6; font-weight: 600; }
+
+    /* Note cards. They live inside the canvas and are drawn onto 3D planes. */
+    .card {
+      position: relative; box-sizing: border-box; width: 320px; height: 180px; padding: 14px 16px 12px;
+      display: flex; flex-direction: column; gap: 6px;
+      background: #1f232b; border: 2px solid #343a46; border-radius: 14px;
+      color: #d9dce3; font: 14px/1.4 system-ui, sans-serif; cursor: pointer; user-select: none;
+      transition: border-color .2s, background-color .2s;
+    }
+    .card:hover { border-color: #7c8cff; }
+    .card.dragging { cursor: grabbing; border-color: #a78bfa; }
+    .card.pinned .links::before { content: "pinned · "; color: #fbbf24; }
+    .card.selected { border-color: #a78bfa; background: #262540; }
+    .card.neighbor { border-color: #5b6bd6; }
+    .card h3 { margin: 0; font-size: 17px; line-height: 1.25; color: #f1f2f6; display: flex; align-items: center; gap: 8px; }
+    .card h3 span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card p { margin: 0; color: #a7adbb; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .card code { font: 12.5px ui-monospace, monospace; color: #c4b5fd; }
+    .card footer { margin-top: auto; display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
+    .tag { font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: #2b3140; color: #9fb0ff; white-space: nowrap; }
+    .links { margin-left: auto; font-size: 11.5px; color: #6f7686; white-space: nowrap; }
+    .star { all: unset; cursor: pointer; font-size: 18px; line-height: 1; color: #4a5060; padding: 2px 4px; border-radius: 6px; }
+    .star:hover { background: #2b3140; }
+    .star[aria-pressed="true"] { color: #fbbf24; }
+    .star:focus-visible { outline: 2px solid #7c8cff; }
+    .card.match { border-color: #d9a82b; }
+    .card.current { border-color: #fbbf24; background: #2a2616; }
+    ::highlight(search) { background: #fbbf24; color: #14161b; }
+
+    #search { position: fixed; left: 16px; top: 14px; z-index: 1; display: flex; align-items: center; gap: 10px; }
+    #search input {
+      width: 260px; padding: 8px 12px; border-radius: 10px; border: 1px solid #343a46;
+      background: #1f232b; color: #e6e8ee; font: 14px system-ui, sans-serif; outline: none;
+    }
+    #search input:focus { border-color: #7c8cff; }
+    #search output { font-size: 12.5px; color: #8a90a0; }
+    #history { position: fixed; left: 16px; top: 54px; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; max-width: 520px; }
+    #history:empty { display: none; }
+    #history .item { display: inline-flex; align-items: center; border-radius: 99px; background: #1f232b; border: 1px solid #343a46; }
+    #history .item button { all: unset; cursor: pointer; font-size: 12.5px; color: #b9bfcc; padding: 3px 4px 3px 10px; }
+    #history .item button.remove { padding: 3px 9px 3px 4px; color: #6f7686; }
+    #history .item button:hover { color: #fff; }
+    #history .item button:focus-visible, #history .clear:focus-visible { outline: 2px solid #7c8cff; border-radius: 99px; }
+    #history .clear { all: unset; cursor: pointer; font-size: 12px; color: #6f7686; padding: 3px 6px; }
+    #history .clear:hover { color: #c8ccd6; }
+  </style>
+</head>
+<body>
+  <div id="search">
+    <input type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" spellcheck="false">
+    <output aria-live="polite"></output>
+  </div>
+  <nav id="history" aria-label="Recent searches"></nav>
+  <div id="hud"><b>Enter</b> in search jumps to the next match · <b>Drag a card</b> to bring it forward and pin it · <b>drag the background</b> to orbit · <b>scroll</b> to zoom · <b>click a card</b> to put it on top and show its links · <b>★</b> to star · <b>Esc</b> to clear</div>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { forceSimulation, forceLink, forceManyBody, forceCenter } from "https://cdn.jsdelivr.net/npm/d3-force-3d@3/+esm";
+    import { createHTMLTexture } from "../../lib/html-texture.js";
+
+    // ---- Notes: this project's own notes, as a small vault ----
+    const notes = [
+      ["html-in-canvas", "Draws live DOM elements into a canvas. A <code>paint</code> event says when they changed.", ["api"], ["texElementSubImage2D", "drawable attribute", "paint event", "updateElementGeometry", "Chrome 158", "fillText"]],
+      ["fillText", "Draws one line of text at the coordinates you give it. Wrapping, alignment and spacing are on you.", ["canvas2d"], ["CanvasTexture", "Overlapping labels", "maxWidth squash", "textAlign leak"]],
+      ["CanvasTexture", "A 2D canvas uploaded as a three.js texture. How most scenes put text on 3D signs.", ["three"], ["fillText", "Dataset scan"]],
+      ["texElementSubImage2D", "Copies an element's snapshot into a WebGL texture. The texture must be allocated first.", ["api", "webgl"], ["Snapshot size", "ElementImage", "html-texture.js"]],
+      ["drawable attribute", "Marks a canvas descendant that can be drawn. The canvas needs <code>content=\"drawable\"</code>.", ["api"], ["Event bubbling"]],
+      ["paint event", "Fires with <code>changedElements</code>. Upload only those textures.", ["api"], ["Caret uploads", "html-texture.js"]],
+      ["updateElementGeometry", "Tells the browser where an element is drawn, so clicks and hover land on the real DOM.", ["api", "hit-test"], ["Hit testing", "inert when hidden"]],
+      ["Snapshot size", "Rasterized at backing-store scale: <code>ceil(css × canvas.width / clientWidth)</code>.", ["pitfall", "dpr"], ["DPR 2 blank texture", "ElementImage"]],
+      ["DPR 2 blank texture", "Allocate at CSS size and the upload fails with <code>GL_INVALID_VALUE</code>.", ["pitfall", "dpr"], ["WICG #191"]],
+      ["ElementImage", "Has only <code>close()</code>. No width or height to size the texture with.", ["api"], ["WICG #191"]],
+      ["WICG #191", "Issue filed: no way to query the snapshot size for allocation.", ["feedback"], []],
+      ["Event bubbling", "Clicks, wheel and keys on drawables bubble into orbit, zoom and shortcut handlers.", ["pitfall", "events"], ["Hit testing", "Ticket kiosk input"]],
+      ["Caret uploads", "A focused input re-uploads on every blink: 6 uploads in 3 idle seconds.", ["perf"], ["Ticket kiosk input"]],
+      ["inert when hidden", "Back-facing or hidden planes still catch clicks unless the element is <code>inert</code>.", ["pitfall", "hit-test"], ["Hit testing"]],
+      ["Hit testing", "A projective <code>DOMMatrix</code> from camera × mesh. Replaces the raycaster.", ["hit-test"], ["Ticket kiosk input"]],
+      ["html-texture.js", "150-line helper: allocate, upload on paint, hit-test, fallback.", ["code", "three"], ["CanvasTexture", "Fallback notice"]],
+      ["Fallback notice", "Without the API the scene still runs and points to screenshots.", ["code"], ["Chrome 158"]],
+      ["Chrome 158", "Live scenes run in Chrome 158 and the latest Edge.", ["browsers"], []],
+      ["Dataset scan", "3,445 scenes. 1,668 use fillText, 1,615 through a CanvasTexture.", ["research"], ["find_broken_text.py"]],
+      ["find_broken_text.py", "Records where each string lands. Flagged 109 scenes, some false positives.", ["research", "code"], ["Overlapping labels", "maxWidth squash", "Cut-off card"]],
+      ["Overlapping labels", "Scene 0881: rule board labels printed on top of each other.", ["scene"], ["textAlign leak"]],
+      ["textAlign leak", "A helper sets <code>textAlign = \"center\"</code> and never resets it.", ["bug"], []],
+      ["maxWidth squash", "Text squeezed by <code>maxWidth</code> until it is unreadable.", ["bug"], []],
+      ["Cut-off card", "Scene 0959: the third island card is drawn below the board.", ["scene"], ["Scrollable list"]],
+      ["Scrollable list", "<code>overflow-y: auto</code> on a 3D board, scrolled with the wheel.", ["scene", "css"], ["Event bubbling"]],
+      ["MathML chalkboard", "Scene 1635: real fractions instead of a flat formula string.", ["scene", "mathml"], ["html-in-canvas"]],
+      ["HTML table", "Scene 1835: a summary table laid out by the browser.", ["scene", "css"], ["html-in-canvas"]],
+      ["Newspaper columns", "Scene 0515: CSS columns instead of grey placeholder lines.", ["scene", "css"], ["html-in-canvas"]],
+      ["Ticket kiosk input", "Scene 0478: a real <code>&lt;input&gt;</code> you type into on a tilted 3D screen.", ["scene", "forms"], ["html-in-canvas"]],
+      ["Graph view", "This page: note cards as HTML, laid out by d3-force-3d in a three.js scene.", ["experiment"], ["html-texture.js", "Hit testing"]],
+    ];
+    const byTitle = new Map(notes.map(([t], i) => [t, i]));
+    const nodes = notes.map(([title], i) => ({ id: i, title }));
+    const links = [];
+    notes.forEach(([, , , out], i) => out.forEach((t) => links.push({ source: i, target: byTitle.get(t) })));
+    const neighbors = nodes.map(() => new Set());
+    for (const l of links) { neighbors[l.source].add(l.target); neighbors[l.target].add(l.source); }
+
+    // ---- three.js ----
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.prepend(renderer.domElement);
+    // Two passes: edges first, then cards over them (an edge pointing at the
+    // camera would otherwise cut across the card it starts from).
+    const edgeScene = new THREE.Scene();
+    edgeScene.background = new THREE.Color("#14161b");
+    const scene = new THREE.Scene();
+    const topScene = new THREE.Scene(); // cards drawn over the rest: the selected one, search matches
+    for (const s of [edgeScene, scene, topScene]) s.fog = new THREE.Fog("#14161b", 380, 760);
+    renderer.autoClear = false;
+    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 2000);
+    camera.position.set(0, 30, 430);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.minDistance = 40;
+    controls.maxDistance = 800;
+
+    // ---- Cards ----
+    const CARD_W = 32, CARD_H = 18; // world units for a 320×180 px card
+    const geometry = new THREE.PlaneGeometry(CARD_W, CARD_H);
+    const cards = nodes.map((node, i) => {
+      const [title, body, tags, out] = notes[i];
+      const el = document.createElement("article");
+      el.className = "card";
+      el.innerHTML = `
+        <h3><span>${title}</span><button class="star" aria-pressed="false" aria-label="Star ${title}">★</button></h3>
+        <p>${body}</p>
+        <footer>${tags.map((t) => `<span class="tag">#${t}</span>`).join("")}<span class="links">${neighbors[i].size} links</span></footer>`;
+      const html = createHTMLTexture(renderer, el, { mipmaps: true, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+      // Opaque (alphaTest cuts the rounded corners) so cards hide the edges behind them.
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: html.texture, alphaTest: 0.5 }));
+      scene.add(mesh);
+      // Pressing a card starts a node drag, not an orbit drag on the canvas.
+      el.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (e.button === 0 && !e.target.closest(".star")) startDrag(i, e);
+      });
+      el.addEventListener("click", (e) => {
+        if (dragged) { dragged = false; return; } // the end of a drag, not a click
+        const star = e.target.closest(".star");
+        if (star) star.setAttribute("aria-pressed", String(star.getAttribute("aria-pressed") !== "true"));
+        else select(selected === i ? null : i);
+      });
+      return { el, html, mesh };
+    });
+
+    // Without html-in-canvas the helper shows a notice that links to "the
+    // original"; this page has none, so point to its screenshot instead.
+    const notice = document.getElementById("html-in-canvas-notice");
+    if (notice) {
+      notice.innerHTML = 'This page needs <b>html-in-canvas</b> (Chrome 158+ or the latest Edge), so the cards are blank here. ' +
+        '<a href="../../index.html#graph-view" style="color:#8fe3d6">See the screenshot</a>.';
+    }
+
+    // ---- Edges ----
+    const edgePositions = new Float32Array(links.length * 6);
+    const edgeColors = new Float32Array(links.length * 6);
+    const edgeGeometry = new THREE.BufferGeometry();
+    edgeGeometry.setAttribute("position", new THREE.BufferAttribute(edgePositions, 3));
+    edgeGeometry.setAttribute("color", new THREE.BufferAttribute(edgeColors, 3));
+    edgeScene.add(new THREE.LineSegments(edgeGeometry, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 })));
+    const EDGE = new THREE.Color("#3a4150"), EDGE_HI = new THREE.Color("#8b7cf6"), EDGE_DIM = new THREE.Color("#1f232b");
+
+    // ---- Selection: highlight a note and its neighbours ----
+    let selected = null;
+    function select(i) {
+      selected = i;
+      cards.forEach(({ el }, j) => {
+        el.classList.toggle("selected", j === i);
+        el.classList.toggle("neighbor", i !== null && neighbors[i].has(j));
+      });
+      updateLook();
+      links.forEach((l, k) => {
+        const a = l.source.index ?? l.source, b = l.target.index ?? l.target;
+        const c = i === null ? EDGE : (a === i || b === i) ? EDGE_HI : EDGE_DIM;
+        for (const o of [0, 3]) c.toArray(edgeColors, k * 6 + o);
+      });
+      edgeGeometry.attributes.color.needsUpdate = true;
+    }
+    // Which cards sit on top (their own size and place, drawn over the rest)
+    // and which are dimmed. Dimming goes through the material, not CSS: no
+    // re-upload, and a card's own opacity isn't in its snapshot.
+    function isOnTop(j) { return j === selected || matches.includes(j); }
+    function updateLook() {
+      const searching = query() !== "";
+      cards.forEach(({ mesh }, j) => {
+        (isOnTop(j) ? topScene : scene).add(mesh);
+        const dimBySelection = selected !== null && j !== selected && !neighbors[selected].has(j);
+        const dimBySearch = searching && !matches.includes(j) && j !== selected;
+        mesh.material.color.setScalar(dimBySelection || dimBySearch ? 0.3 : 1);
+      });
+    }
+
+    // Release pinned cards (all, or all but one) and let the layout settle.
+    function unpin(except = null) {
+      let any = false;
+      nodes.forEach((n, i) => {
+        if (i === except || n.fx == null) return;
+        n.fx = n.fy = n.fz = null;
+        cards[i].el.classList.remove("pinned");
+        any = true;
+      });
+      if (moving && moving.i !== except) moving = null;
+      if (any) sim.alpha(0.5).restart();
+    }
+
+    // ---- Search: real DOM text, so a plain text search finds it ----
+    const searchInput = document.querySelector("#search input");
+    const searchCount = document.querySelector("#search output");
+    let matches = [], current = -1;
+    const query = () => searchInput.value.trim().toLowerCase();
+    function textRanges(el, q) {
+      const ranges = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode());) {
+        const text = node.data.toLowerCase();
+        for (let k = text.indexOf(q); k >= 0; k = text.indexOf(q, k + q.length)) {
+          const r = new Range();
+          r.setStart(node, k); r.setEnd(node, k + q.length);
+          ranges.push(r);
+        }
+      }
+      return ranges;
+    }
+    function runSearch() {
+      const q = query();
+      const ranges = [];
+      matches = [];
+      cards.forEach(({ el }, i) => {
+        const found = q ? textRanges(el, q) : [];
+        if (found.length) { matches.push(i); ranges.push(...found); }
+        el.classList.toggle("match", found.length > 0);
+        el.classList.remove("current");
+      });
+      CSS.highlights.set("search", new Highlight(...ranges)); // painted into the card snapshots too
+      current = -1;
+      searchCount.textContent = !q ? "" : matches.length ? `${matches.length} found · Enter to go through them` : "no match";
+      updateLook();
+    }
+    function nextMatch(step) {
+      if (!matches.length) return;
+      if (current >= 0) cards[matches[current]].el.classList.remove("current");
+      current = (current + step + matches.length) % matches.length;
+      const i = matches[current];
+      cards[i].el.classList.add("current");
+      searchCount.textContent = `${current + 1} / ${matches.length}`;
+      bringForward(i);
+    }
+    searchInput.addEventListener("input", runSearch);
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); remember(); nextMatch(e.shiftKey ? -1 : 1); }
+    });
+    searchInput.addEventListener("blur", () => remember());
+
+    // ---- Search history: recent searches that found something, newest first ----
+    const HISTORY_KEY = "graph-view-search-history";
+    const HISTORY_MAX = 8;
+    const historyEl = document.getElementById("history");
+    let history = [];
+    try { history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch {}
+    function saveHistory() {
+      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch {}
+      renderHistory();
+    }
+    function remember() {
+      const q = searchInput.value.trim();
+      if (!q || !matches.length) return;
+      const next = [q, ...history.filter((h) => h.toLowerCase() !== q.toLowerCase())].slice(0, HISTORY_MAX);
+      // No re-render when nothing changed: the blur from clicking a × would
+      // otherwise rebuild the buttons and swallow that click.
+      if (next.join("\n") === history.join("\n")) return;
+      history = next;
+      saveHistory();
+    }
+    function renderHistory() {
+      historyEl.replaceChildren();
+      for (const q of history) {
+        const item = document.createElement("span");
+        item.className = "item";
+        const run = document.createElement("button");
+        run.textContent = q;
+        run.title = `Search for “${q}”`;
+        run.addEventListener("click", () => { searchInput.value = q; runSearch(); remember(); searchInput.focus(); });
+        const remove = document.createElement("button");
+        remove.className = "remove";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Remove “${q}” from history`);
+        remove.addEventListener("click", () => { history = history.filter((h) => h !== q); saveHistory(); });
+        item.append(run, remove);
+        historyEl.append(item);
+      }
+      if (history.length) {
+        const clear = document.createElement("button");
+        clear.className = "clear";
+        clear.textContent = "clear";
+        clear.addEventListener("click", () => { history = []; saveHistory(); });
+        historyEl.append(clear);
+      }
+    }
+    renderHistory();
+
+    select(null);
+    addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (searchInput.value) { searchInput.value = ""; runSearch(); }
+      searchInput.blur();
+      select(null);
+      unpin();
+    });
+
+    // ---- Drag a card: it comes forward, follows the pointer, and stays pinned ----
+    // A far card is pulled to NEAR_DEPTH in front of the camera (a near one
+    // keeps its depth), so dragging something at the back brings it up close.
+    const NEAR_DEPTH = 140;
+    const DEPTH_SECONDS = 0.3;
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const hit = new THREE.Vector3();
+    const camDir = new THREE.Vector3();
+    let drag = null, dragged = false;
+    function pointOnPlane(e) {
+      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.ray.intersectPlane(dragPlane, hit);
+    }
+    function startDrag(i, e) {
+      dragged = false;
+      const n = nodes[i];
+      camera.getWorldDirection(camDir);
+      const depth = new THREE.Vector3(n.x, n.y, n.z).sub(camera.position).dot(camDir);
+      drag = { i, x: e.clientX, y: e.clientY, last: e, t0: 0, fromDepth: depth, toDepth: Math.min(depth, NEAR_DEPTH) };
+    }
+    // Runs every frame while dragging, so the card keeps coming forward even
+    // when the pointer is still.
+    function updateDrag() {
+      const k = Math.min(1, (performance.now() - drag.t0) / 1000 / DEPTH_SECONDS);
+      const depth = drag.fromDepth + (drag.toDepth - drag.fromDepth) * (1 - Math.pow(1 - k, 3));
+      camera.getWorldDirection(camDir);
+      dragPlane.setFromNormalAndCoplanarPoint(camDir, camera.position.clone().addScaledVector(camDir, depth));
+      if (!pointOnPlane(drag.last)) return;
+      const n = nodes[drag.i];
+      n.fx = hit.x; n.fy = hit.y; n.fz = hit.z;
+      sim.alphaTarget(0.3).restart();
+    }
+    addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      drag.last = e;
+      if (!dragged && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      if (!dragged) {
+        dragged = true;
+        drag.t0 = performance.now();
+        cards[drag.i].el.classList.add("dragging");
+        unpin(drag.i); // only one card stays forward: the previous one goes back
+        if (selected !== drag.i) select(drag.i); // the dragged card is lit, like a clicked one
+      }
+    });
+    addEventListener("pointerup", () => {
+      if (!drag) return;
+      if (dragged) {
+        // Stay pinned where it was dropped (fx/fy/fz kept); Esc releases it.
+        sim.alphaTarget(0);
+        cards[drag.i].el.classList.remove("dragging");
+        cards[drag.i].el.classList.add("pinned");
+      }
+      drag = null;
+    });
+
+    // ---- Bring a card forward without dragging (search results) ----
+    // Same depth as a drag. It keeps its place on screen if it's in view,
+    // otherwise it comes in toward the middle. Pinned like a dropped card.
+    let moving = null;
+    function bringForward(i) {
+      unpin(i);
+      const n = nodes[i];
+      const from = new THREE.Vector3(n.x, n.y, n.z);
+      camera.getWorldDirection(camDir);
+      const ray = from.clone().sub(camera.position).normalize();
+      const p = from.clone().project(camera);
+      if (ray.dot(camDir) <= 0 || Math.abs(p.x) > 0.75 || Math.abs(p.y) > 0.75) ray.lerp(camDir, 0.7).normalize();
+      const depth = Math.min(from.clone().sub(camera.position).dot(camDir), NEAR_DEPTH);
+      const to = camera.position.clone().addScaledVector(ray, depth / ray.dot(camDir));
+      moving = { i, from, to, t0: performance.now() };
+      cards[i].el.classList.add("pinned");
+    }
+    function stepMoving() {
+      if (!moving) return;
+      const k = Math.min(1, (performance.now() - moving.t0) / 1000 / 0.45);
+      const e = 1 - Math.pow(1 - k, 3);
+      const n = nodes[moving.i];
+      const pos = moving.from.clone().lerp(moving.to, e);
+      n.fx = pos.x; n.fy = pos.y; n.fz = pos.z;
+      sim.alphaTarget(k < 1 ? 0.3 : 0).restart();
+      if (k === 1) moving = null;
+    }
+
+    // ---- Force layout in 3D ----
+    const sim = forceSimulation(nodes, 3)
+      .force("link", forceLink(links).distance(52).strength(0.7))
+      .force("charge", forceManyBody().strength(-170))
+      .force("center", forceCenter());
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    // Where cards overlap, Chrome gives the click to the element whose
+    // updateElementGeometry() ran last (DOM order and z-index made no
+    // difference in our tests). So update far cards first, the nearest last,
+    // then the cards drawn on top, with the selected / current one last.
+    function rank(j) {
+      if (j === selected || (current >= 0 && j === matches[current])) return 2;
+      return isOnTop(j) ? 1 : 0;
+    }
+    function depthOrder() {
+      return cards
+        .map((c, i) => [i, c.mesh.position.distanceToSquared(camera.position)])
+        .sort((a, b) => b[1] - a[1]).map(([i]) => i)
+        .sort((a, b) => rank(a) - rank(b));
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      if (drag && dragged) updateDrag();
+      stepMoving();
+      nodes.forEach((n, i) => {
+        const m = cards[i].mesh;
+        m.position.set(n.x, n.y, n.z);
+        m.quaternion.copy(camera.quaternion); // billboard: always face the camera
+      });
+      links.forEach((l, k) => {
+        cards[l.source.index].mesh.position.toArray(edgePositions, k * 6);
+        cards[l.target.index].mesh.position.toArray(edgePositions, k * 6 + 3);
+      });
+      edgeGeometry.attributes.position.needsUpdate = true;
+      renderer.clear();
+      renderer.render(edgeScene, camera);
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.clearDepth();
+      renderer.render(topScene, camera); // on-top cards, still depth-sorted among themselves
+      for (const i of depthOrder()) cards[i].html.updateHitTest(cards[i].mesh, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

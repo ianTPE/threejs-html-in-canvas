@@ -158,6 +158,7 @@
     .tag.a { right: 10px; background: #0f7f7add; }
 
     figure.video video { display: block; width: 100%; height: auto; border-radius: 12px; background: #000; }
+    figure.shot img { display: block; width: 100%; height: auto; border-radius: 12px; }
     .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .pair img { display: block; width: 100%; height: auto; border-radius: 10px; }
     .pair .label { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -504,6 +505,32 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <div class="links">
         <a class="live" href="scenes/0478/after.html">Open after (live)</a>
         <a href="scenes/0478/before.html">Open original</a>
+      </div>
+    </section>
+    <section class="scene" id="graph-view">
+      <div class="scene-head"><span class="id">experiment</span><h2>A graph view where every node is an HTML card</h2></div>
+      <p class="gap">
+        Not from the dataset. This is an Obsidian-style graph of this project’s own notes, laid out in 3D by
+        d3-force-3d. Each node is an HTML card with a title, a preview with inline code, tags and a star
+        button. Drag a card to pull it forward, click one to put it on top and light up its links. The search
+        box looks through the cards’ real DOM text, marks the matches inside the textures with the CSS Custom
+        Highlight API, and Enter brings each match forward. If the cards were drawn with <code>fillText</code>
+        they would just be pixels: nothing to search, nothing to highlight, no buttons to press.
+      </p>
+      <figure class="shot">
+        <img src="showcase/img/graph-view.jpg" width="1280" height="720" loading="lazy"
+          alt="A 3D graph of note cards. The search box holds “pitfall”, four matching cards have yellow borders with the word highlighted inside them, and the first match, Snapshot size, has been brought forward.">
+        <figcaption>Searching for “pitfall”: four matches are highlighted inside their cards, and Enter brought
+          the first one forward.</figcaption>
+      </figure>
+      <p class="note">
+        Something I learned here: where cards overlap, Chrome gives the click to the element whose
+        <code>updateElementGeometry()</code> ran last. DOM order and <code>z-index</code> made no difference,
+        so the page updates far cards first and the nearest one last.
+      </p>
+      <div class="links">
+        <a class="live" href="experiments/graph-view/index.html">Open graph view (live)</a>
+        <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/graph-view/index.html">Source</a>
       </div>
     </section>
   </main>
