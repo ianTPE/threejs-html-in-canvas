@@ -87,7 +87,7 @@
     </div>
     <output aria-live="polite"></output>
   </div>
-  <div id="hud"><b>Enter</b> in search jumps to the next match · <b>Drag a card</b> to bring it forward and pin it · <b>drag the background</b> to orbit · <b>scroll</b> to zoom · <b>click a card</b> to put it on top and show its links · <b>★</b> to star · <b>Esc</b> to clear</div>
+  <div id="hud"><b>Enter</b> in search jumps to the next match · <b>Drag a card</b> to bring it forward and pin it · <b>drag the background</b> to orbit · <b>scroll</b> to zoom · <b>click a card</b> to put it on top and show its links · <b>★</b> to star · <b>Esc</b> or <b>click the background</b> to clear</div>
   <script type="module">
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -392,12 +392,20 @@
     });
 
     select(null);
-    addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
+    function clearAll() {
       if (searchInput.value) { searchInput.value = ""; runSearch(); }
       searchInput.blur();
       select(null);
       unpin();
+    }
+    addEventListener("keydown", (e) => { if (e.key === "Escape") clearAll(); });
+    // A click on the background (not a drag to orbit) does the same as Esc.
+    // Cards stop pointerdown from bubbling, so this only sees the background.
+    let bgDown = null;
+    renderer.domElement.addEventListener("pointerdown", (e) => { bgDown = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (bgDown && Math.hypot(e.clientX - bgDown.x, e.clientY - bgDown.y) < 4) clearAll();
+      bgDown = null;
     });
 
     // ---- Drag a card: it comes forward, follows the pointer, and stays pinned ----
