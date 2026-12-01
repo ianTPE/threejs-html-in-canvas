@@ -426,10 +426,11 @@
       renderer.setSize(innerWidth, innerHeight);
     });
 
-    // Where cards overlap, Chrome gives the click to the element whose
-    // updateElementGeometry() ran last (DOM order and z-index made no
-    // difference in our tests). So update far cards first, the nearest last,
-    // then the cards drawn on top, with the selected / current one last.
+    // Where cards overlap, the click goes to the element whose
+    // updateElementGeometry() ran last: each call moves it to the top of the
+    // hit-test stack unless preserveHitTestOrder is set (Chrome's documented
+    // default). So update far cards first, the nearest last, then the cards
+    // drawn on top, with the selected / current one last.
     function rank(j) {
       if (j === selected || (current >= 0 && j === matches[current])) return 2;
       return isOnTop(j) ? 1 : 0;

@@ -524,9 +524,12 @@ screen.updateHitTest(mesh, camera);</code></pre>
           the first one forward.</figcaption>
       </figure>
       <p class="note">
-        Something I learned here: where cards overlap, Chrome gives the click to the element whose
-        <code>updateElementGeometry()</code> ran last. DOM order and <code>z-index</code> made no difference,
-        so the page updates far cards first and the nearest one last.
+        Where cards overlap, the click goes to the element whose <code>updateElementGeometry()</code> ran
+        last. That’s the <a href="https://developer.chrome.com/docs/web-platform/html-in-canvas/concepts#manage_hit-test_stacking_order">documented
+        default</a> (<code>preserveHitTestOrder: true</code> opts out), so the page updates far cards first and the
+        nearest one last. While testing it I found that <code>elementFromPoint()</code> can keep returning a card
+        after it has moved away, and reported it as
+        <a href="https://issues.chromium.org/issues/592087362">crbug 592087362</a>.
       </p>
       <div class="links">
         <a class="live" href="experiments/graph-view/index.html">Open graph view (live)</a>
