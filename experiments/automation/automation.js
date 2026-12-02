@@ -725,6 +725,7 @@ export function mountEditor() {
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+    drawColumns();
     drawItems();
 
     // Nodes, back to front. The size is passed explicitly so DPR isn't
@@ -762,6 +763,10 @@ export function mountEditor() {
         ctx.fill();
       }
     }
+
+    // Item counts (on top of the columns in 3D), over the nodes so none hides behind one.
+    for (const a of lids) pill(...a);
+    lids = [];
 
     // A column name being dragged to an expression field.
     if (drag?.kind === "field") {
@@ -1346,29 +1351,92 @@ export function mountEditor() {
       }
     }
   }
+  // After a run, each wire's item count: a pill in 2D; in 3D a column standing
+  // on the wire's middle, as tall as the count, with the pill on top. Columns
+  // grow when their items arrive (and as the board tilts into 3D).
+  const PER_ITEM = 30, COL = 13;
+  const colH = new Map(); // link → shown height, eased toward the count
+  let cols = [], lids = [];
   function drawFlow(l, x0, y0, x1, y1, ws) {
     const c = countOn(l);
-    if (c !== undefined && !flying(l)) {
-      const [x, y] = bez(x0, y0, x1, y1, 0.5), text = `${c} item${c === 1 ? "" : "s"}`;
-      const f = Math.max(9, 11.5 * Math.min(1.2, ws));
-      ctx.font = `600 ${f}px system-ui, sans-serif`;
-      const w = ctx.measureText(text).width + f;
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = wireColor(l);
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.roundRect(x - w / 2, y - f * 0.85, w, f * 1.7, f * 0.85);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = c ? "#2b2d33" : "#8b8f98";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, x, y + 0.5);
-      ctx.textAlign = "start";
-      ctx.textBaseline = "alphabetic";
-    }
+    if (c === undefined || flying(l)) { colH.delete(l); return; }
+    const [x, y] = bez(x0, y0, x1, y1, 0.5);
+    cols.push({ l, c, x, y, ws });
   }
+  function pill(l, c, x, y, ws) {
+    const text = `${c} item${c === 1 ? "" : "s"}`;
+    const f = Math.max(9, 11.5 * Math.min(1.2, ws));
+    ctx.font = `600 ${f}px system-ui, sans-serif`;
+    const w = ctx.measureText(text).width + f;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = wireColor(l);
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - f * 0.85, w, f * 1.7, f * 0.85);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c ? "#2b2d33" : "#8b8f98";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y + 0.5);
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  }
+  function drawColumns() {
+    const list = cols;
+    cols = [];
+    if (!persp || cam.zk < 0.02) { for (const k of list) lids.push([k.l, k.c, k.x, k.y, k.ws]); return; }
+    let easing = false;
+    for (const k of list) {
+      // The wire's middle in the world, and its offset from the drawn curve's middle.
+      const a = nodes.get(k.l.from[0]), b = nodes.get(k.l.to[0]);
+      const pa = a.ports.out[k.l.from[1]], pb = b.ports.in[k.l.to[1]];
+      const m = [(a.x + pa.x + b.x + pb.x) / 2, (yOf(a) + pa.y + yOf(b) + pb.y) / 2, (zOf(a) + zOf(b)) / 2];
+      const target = k.c * PER_ITEM * cam.zk, h0 = colH.get(k.l) ?? 0, h = Math.abs(target - h0) < 0.5 ? target : h0 + (target - h0) * 0.12;
+      if (h !== target) easing = true;
+      colH.set(k.l, h);
+      const c0 = project(...m);
+      const off = [k.x - c0.x, k.y - c0.y];
+      k.depth = c0.depth;
+      const P = (dx, dy, dz) => { const q = project(m[0] + dx, m[1] + dy, m[2] + dz); return { x: q.x + off[0], y: q.y + off[1], depth: q.depth }; };
+      k.h = h;
+      k.P = P;
+    }
+    list.sort((p, q) => q.depth - p.depth);
+    for (const k of list) {
+      if (k.depth < 60) continue;
+      if (!k.c || k.h < 1) { lids.push([k.l, k.c, k.x, k.y, k.ws]); continue; }
+      const { P, h } = k, color = wireColor(k.l), r = COL;
+      const bottom = [[-r, 0, -r], [r, 0, -r], [r, 0, r], [-r, 0, r]].map(([x, , z]) => P(x, 0, z));
+      const top = [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, z]) => P(x, -h, z));
+      // Side faces, far ones first, then the lid.
+      const faces = [0, 1, 2, 3].map((i) => {
+        const j = (i + 1) % 4, pts = [bottom[i], bottom[j], top[j], top[i]];
+        return { pts, depth: pts.reduce((a, p) => a + p.depth, 0) / 4, shade: i % 2 ? 0.16 : 0.32 };
+      }).sort((p, q) => q.depth - p.depth);
+      const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); };
+      for (const f of faces) {
+        poly(f.pts);
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = `rgba(0,0,0,${f.shade})`;
+        ctx.fill();
+      }
+      poly(top);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      const lid = P(0, -h, 0);
+      lids.push([k.l, k.c, lid.x, lid.y - 16 * k.ws, k.ws]); // drawn over the nodes
+
+    }
+    if (easing) requestAnimationFrame(invalidate);
+  }
+
 
   // ---- Buttons ----
   runBtn.addEventListener("click", run);
