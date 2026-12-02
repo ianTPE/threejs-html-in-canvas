@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Node editor with HTML nodes · html-in-canvas</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #141519; color: #d9dbe0; font: 14px/1.5 system-ui, sans-serif; overflow: hidden; }
+    .missing { max-width: 560px; margin: 15vh auto; padding: 0 20px; }
+    .missing a { color: #8ab4ff; }
+  </style>
+</head>
+<body>
+  <!-- A mock image-generation workflow: every node is real HTML drawn into a
+       2D canvas with html-in-canvas. Nothing is sent anywhere; "Run" only
+       pretends, and paints a made-up landscape from the prompt and the seed. -->
+  <script type="module">
+    import { supported, mountEditor } from "./node-editor.js";
+    if (supported) mountEditor();
+    else document.body.innerHTML = `<div class="missing"><p>This page needs html-in-canvas
+      (<code>drawElementImage</code>), which Chrome 158+ and the latest Edge have.</p>
+      <p><a href="../../index.html">Back to the showcase</a></p></div>`;
+  </script>
+</body>
+</html>
