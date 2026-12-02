@@ -114,6 +114,9 @@ const STYLE = `
 .ne { position: fixed; inset: 0; background: #f2f2f4; color: #2b2d33; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
 .ne > canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: default; }
 .ne > canvas.panning { cursor: grabbing; }
+/* Touch: the page handles drags and pinches itself; tables and text boxes still scroll with one finger. */
+.ne > canvas * { touch-action: none; }
+.ne > canvas :is(.scroll, textarea) { touch-action: pan-x pan-y; }
 .ne-bar { position: fixed; left: 14px; top: 12px; z-index: 1; display: flex; gap: 8px; align-items: center; }
 .ne-bar button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 8px; font-size: 12.5px; background: #fff; color: #2b2d33; border: 1px solid #d4d5da; }
 .ne-bar button:hover { border-color: #e8622c; }
@@ -126,6 +129,17 @@ const STYLE = `
 .ne-status.bad { color: #c23a2f; }
 .ne-hud { position: fixed; left: 12px; bottom: 10px; padding: 5px 10px; border-radius: 8px; background: #f2f2f4e6; font-size: 11.5px; color: #747883; pointer-events: none; }
 .ne-hud b { color: #3a3d45; font-weight: 600; }
+/* Phones: the toolbar wraps instead of running off screen. */
+.ne-bar button { white-space: nowrap; }
+@media (max-width: 760px) {
+  /* One row of buttons that swipes sideways; the status gets its own line below. */
+  .ne-bar { left: 0; right: 0; top: 6px; gap: 6px; padding: 4px 10px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ne-bar::-webkit-scrollbar { display: none; }
+  .ne-bar button { flex: none; padding: 6px 10px; }
+  .ne-status { position: fixed; left: 12px; right: 12px; top: 52px; margin: 0; }
+  .ne-status:empty { display: none; }
+  .ne-hud { display: none; }
+}
 
 .ne-menu { position: fixed; z-index: 2; width: 250px; padding: 6px; border-radius: 10px; background: #fff; border: 1px solid #d4d5da; box-shadow: 0 10px 30px #0002; }
 .ne-menu[hidden] { display: none; }
@@ -886,6 +900,7 @@ export function mountEditor() {
         links = links.filter((l) => l !== plugged);
         markLinked();
         startWire(nodes.get(plugged.from[0]), "out", plugged.from[1], e);
+        dragWire.unplugged = plugged;
       } else startWire(n, dir, slot, e);
       drag = { kind: "wire", id: e.pointerId };
       canvas.setPointerCapture(e.pointerId);
@@ -971,6 +986,47 @@ export function mountEditor() {
   }
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+
+  // Two fingers: pinch to zoom around the point between them (in 3D, the
+  // camera moves in and out), and in 2D move them to pan. Watched on the way
+  // down, so it works over nodes too; whatever one finger had started (a pan,
+  // a node move, a wire) is dropped when the second one lands.
+  const touches = new Map();
+  let pinch = null;
+  const two = () => { const [a, b] = [...touches.values()]; return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  root.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (drag) {
+      // A wire half-way: don't connect it anywhere new; one just pulled off an
+      // input goes back where it was.
+      if (dragWire) { const u = dragWire.unplugged; dragWire.snap = u ? { id: u.to[0], dir: "in", slot: u.to[1] } : null; }
+      try { canvas.releasePointerCapture(drag.id); } catch {}
+      endDrag({ pointerId: drag.id, type: "pointercancel", clientX: 0, clientY: 0 });
+    }
+    document.activeElement?.blur?.();
+    closeMenu();
+    pinch = two();
+  }, true);
+  root.addEventListener("pointermove", (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || touches.size < 2) return;
+    e.stopPropagation();
+    const t = two();
+    if (!persp) { view.x += t.x - pinch.x; view.y += t.y - pinch.y; }
+    zoomAt(t.d / pinch.d, t.x, t.y);
+    pinch = t;
+  }, true);
+  const lift = (e) => {
+    if (!touches.delete(e.pointerId)) return;
+    if (pinch && touches.size < 2) { pinch = null; e.stopPropagation(); }
+  };
+  root.addEventListener("pointerup", lift, true);
+  root.addEventListener("pointercancel", lift, true);
   // A drag that starts on an image or link in a node would become the
   // browser's own drag and take the pointer away.
   root.addEventListener("dragstart", (e) => { if (e.target.closest?.(".ne-node")) e.preventDefault(); });
