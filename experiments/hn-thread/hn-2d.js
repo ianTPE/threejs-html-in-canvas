@@ -7,6 +7,8 @@ const STYLE = `
 .hn2d { position: fixed; inset: 0; z-index: 2147483000; background: #17181a; color: #d8d6cf; font: 13px/1.4 Verdana, Geneva, sans-serif; overflow: hidden; }
 .hn2d > canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
 .hn2d > canvas.panning { cursor: grabbing; }
+/* Touch: the page handles every drag and pinch itself, cards and their scrolling text included. */
+.hn2d > canvas * { touch-action: none; }
 .hn2d-bar { position: fixed; left: 16px; top: 14px; z-index: 1; display: flex; gap: 8px; align-items: center; }
 .hn2d-bar button, .hn2d-bar a {
   all: unset; cursor: pointer; padding: 6px 11px; border-radius: 8px; font-size: 12.5px;
@@ -94,6 +96,17 @@ const STYLE = `
 .hn2d-lang button:hover { color: #e8e6df; }
 .hn2d-lang button:focus-visible { outline: 2px solid #ff6600; outline-offset: -2px; }
 .hn2d-lang button[aria-pressed="true"] { background: #ff6600; color: #fff; }
+/* Phones: the toolbar wraps into two rows, buttons on top and search below
+   with the language switch beside it, so nothing overlaps or runs off screen. */
+@media (max-width: 760px) {
+  .hn2d-bar { left: 12px; right: 12px; top: 12px; flex-wrap: wrap; gap: 6px; }
+  .hn2d-bar button { padding: 6px 10px; }
+  .hn2d-bar input { width: calc(100vw - 24px - 96px); }
+  .hn2d-status { flex-basis: 100%; min-width: 0; }
+  .hn2d-status:empty { display: none; }
+  .hn2d-lang { right: 12px; top: 50px; }
+  .hn2d-levels { left: 12px; top: 92px; max-width: calc(100vw - 24px); }
+}
 ::highlight(hn2d-hit) { background: #ffe08a; color: #111; }
 ::highlight(hn2d-current) { background: #ff9a4d; color: #111; }
 `;
@@ -104,6 +117,8 @@ export const html2dSupported =
   "requestPaint" in HTMLCanvasElement.prototype;
 
 const GAP_X = 70, GAP_Y = 14, MARGIN = 40;
+// Where the first row of cards sits: lower on phones, where the toolbar wraps into two rows.
+const topY = () => (matchMedia("(max-width: 760px)").matches ? 100 : 70);
 const MIN_S = 0.03, MAX_S = 2;
 
 export function mountThread(thread) {
@@ -220,7 +235,9 @@ export function mountThread(thread) {
     canvas.append(el);
     // Cards don't start a pan, so their text can be selected.
     el.addEventListener("pointerdown", (e) => {
-      if (graph) return; // in the graph a drag on a card turns the graph (see the canvas handler)
+      // In the graph a drag on a card turns the graph, and on a touch screen
+      // it moves the board (see the canvas handler); a tap still selects it.
+      if (graph || e.pointerType === "touch") return;
       e.stopPropagation();
       if (e.button !== 0) return;
       selectingIn = el;
@@ -301,7 +318,7 @@ export function mountThread(thread) {
   }
 
   // ---- View: canvas CSS px = view.x/y + world px × view.s ----
-  const view = { x: MARGIN, y: 70, s: 1 };
+  const view = { x: MARGIN, y: topY(), s: 1 };
   let dpr = 1;
   const ctx = canvas.getContext("2d");
   function resize() {
@@ -464,7 +481,7 @@ export function mountThread(thread) {
       }
     }
     let px = Math.min(Math.max(view.x + a.x * view.s, MARGIN), Math.max(MARGIN, innerWidth - a.w * s - MARGIN));
-    let py = Math.min(Math.max(view.y + a.y * view.s, 70), Math.max(70, innerHeight * 0.6));
+    let py = Math.min(Math.max(view.y + a.y * view.s, topY()), Math.max(topY(), innerHeight * 0.6));
     // A big jump in (e.g. from Fit to 100%): frame the card like a click does,
     // centred near the top, instead of where its dot happened to be.
     if (s / view.s > 2) { px = innerWidth / 2 - (a.w * s) / 2; py = 90; }
@@ -476,16 +493,16 @@ export function mountThread(thread) {
   // the first row: its top-level comment first, then its reply first, and so
   // on down to the card. The cards slide there while the view goes up.
   function top() {
-    if (selected === null || selected === 0) { flyView(target(view.x, 70, view.s), 500); return; }
+    if (selected === null || selected === 0) { flyView(target(view.x, topY(), view.s), 500); return; }
     viewAnim = null;
     rearrange(() => {
       for (let j = selected; nodes[j].up !== null; j = nodes[j].up) {
         const kids = nodes[nodes[j].up].kids;
         turn.set(nodes[j].up, kids.indexOf(j));
       }
-    }, { vy: 70 });
+    }, { vy: topY() });
   }
-  function home() { flyView(target(MARGIN, 70, 1), 500); }
+  function home() { flyView(target(MARGIN, topY(), 1), 500); }
 
   // ---- Selection ----
   function branchOf(i) {
@@ -885,7 +902,7 @@ export function mountThread(thread) {
       layout();
       for (const n of nodes) { n.x = n.tx; n.y = n.ty; }
       const n = nodes[selected], s = view.s;
-      view.y = 70;
+      view.y = topY();
       const x = view.x + n.tx * s;
       if (x < MARGIN || x + n.w * s > innerWidth - MARGIN) view.x = Math.min(MARGIN, innerWidth * 0.62 - (n.tx + n.w / 2) * s);
     } else {
@@ -1002,6 +1019,8 @@ export function mountThread(thread) {
     const onCard = e.target !== canvas;
     viewAnim = null;
     pan = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, yaw: cam.yaw, pitch: cam.pitch, moved: false, onCard };
+    // A finger on a long comment scrolls it first, like the wheel does.
+    if (e.pointerType === "touch" && !graph) pan.text = e.target.closest?.(".text");
     if (onCard) return;
     e.preventDefault(); // no text selection from a background drag
     getSelection().removeAllRanges();
@@ -1030,6 +1049,13 @@ export function mountThread(thread) {
       invalidate();
       return;
     }
+    if (pan.text) {
+      const my = e.clientY - (pan.ty ?? pan.y), t = pan.text, before = t.scrollTop;
+      pan.ty = e.clientY;
+      t.scrollTop -= my / view.s;
+      // What the text took doesn't move the board.
+      pan.vy -= ((before - t.scrollTop) * view.s) || 0;
+    }
     view.x = pan.vx + dx;
     view.y = pan.vy + dy;
     invalidate();
@@ -1045,6 +1071,54 @@ export function mountThread(thread) {
   };
   canvas.addEventListener("pointerup", endPan);
   canvas.addEventListener("pointercancel", endPan);
+
+  // Two fingers: pinch to zoom around the point between them, and move them
+  // to pan; in the graph, pinch moves the camera in and out. Watched on the
+  // way down (capture), so it works over cards too and the one-finger pan
+  // above stands aside while two are down.
+  const touches = new Map();
+  let pinch = null;
+  const two = () => { const [a, b] = [...touches.values()]; return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  root.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (pan) { try { canvas.releasePointerCapture(pan.id); } catch {} pan = null; canvas.classList.remove("panning"); }
+    getSelection().removeAllRanges();
+    viewAnim = null;
+    camAnim = null;
+    const t = two();
+    pinch = { ...t, s: view.s, wx: (t.x - view.x) / view.s, wy: (t.y - view.y) / view.s, dist: cam.dist };
+  }, true);
+  root.addEventListener("pointermove", (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || touches.size < 2) return;
+    e.stopPropagation();
+    if (trans) return;
+    const t = two(), k = t.d / pinch.d;
+    if (graph) {
+      cam.dist = Math.min(homeDist * 2.5, Math.max(120, pinch.dist / k));
+    } else {
+      // The board point that was between the fingers stays between them.
+      view.s = Math.min(MAX_S, Math.max(MIN_S, pinch.s * k));
+      view.x = t.x - pinch.wx * view.s;
+      view.y = t.y - pinch.wy * view.s;
+    }
+    invalidate();
+  }, true);
+  const lift = (e) => {
+    if (!touches.delete(e.pointerId)) return;
+    if (pinch && touches.size < 2) {
+      pinch = null;
+      // The finger left behind doesn't carry on as a pan, nor count as a tap.
+      e.stopPropagation();
+    }
+  };
+  root.addEventListener("pointerup", lift, true);
+  root.addEventListener("pointercancel", lift, true);
   // A drag that starts on a link (or picture) in a card would become the
   // browser's own drag of that link and take the pointer away mid-turn.
   root.addEventListener("dragstart", (e) => { if (graph) e.preventDefault(); });
