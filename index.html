@@ -560,6 +560,29 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/hn-thread/hn-2d.js">Source</a>
       </div>
     </section>
+    <section class="scene" id="node-editor">
+      <div class="scene-head"><span class="id">experiment</span><h2>A node editor where every node is real HTML</h2></div>
+      <p class="gap">
+        Not from the dataset, and again a 2D canvas. Node editors usually paint their own text boxes and
+        sliders on the canvas, then rebuild typing, IME, selection and focus by hand. Here each node is HTML
+        drawn with <code>drawElementImage()</code>, so its <code>&lt;textarea&gt;</code>, range sliders,
+        <code>&lt;select&gt;</code> menus and download link are the browser’s own. The workflow is a mock
+        text-to-image pipeline: drag between dots of the same colour to wire it up, unplug an input to get a
+        menu of nodes that fit, and Run walks the graph for real (order, missing inputs, caching) while only
+        pretending to sample. The picture is a made-up landscape painted from the prompt and the seed. 3D tilts
+        the same board into perspective with each step of the pipeline on its own layer; the nodes keep facing
+        the camera, so they still work there.
+      </p>
+      <figure class="shot">
+        <img src="showcase/img/node-editor.jpg" width="1280" height="720" loading="lazy"
+          alt="A node workflow after a run: Load Model and two Prompts feed a Sampler, which feeds Decode, then Preview and, through Upscale, Save Image. The Sampler, Preview and Save Image nodes show a sunset over a lake, and Save Image has a Download link.">
+        <figcaption>After a run. Nothing is generated: the landscape is painted from the prompt’s words and the seed.</figcaption>
+      </figure>
+      <div class="links">
+        <a class="live" href="experiments/node-editor/index.html">Open node editor (live)</a>
+        <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/node-editor/node-editor.js">Source</a>
+      </div>
+    </section>
   </main>
 
   <footer>
