@@ -988,7 +988,7 @@ export function mountEditor() {
   canvas.addEventListener("pointercancel", endDrag);
 
   // Two fingers: pinch to zoom around the point between them (in 3D, the
-  // camera moves in and out), and in 2D move them to pan. Watched on the way
+  // camera moves in and out), and move them to pan. Watched on the way
   // down, so it works over nodes too; whatever one finger had started (a pan,
   // a node move, a wire) is dropped when the second one lands.
   const touches = new Map();
@@ -1017,7 +1017,15 @@ export function mountEditor() {
     if (!pinch || touches.size < 2) return;
     e.stopPropagation();
     const t = two();
-    if (!persp) { view.x += t.x - pinch.x; view.y += t.y - pinch.y; }
+    const mx = t.x - pinch.x, my = t.y - pinch.y;
+    if (!persp) { view.x += mx; view.y += my; }
+    else if (!camAnim) {
+      // 3D: the board slides with the fingers, along the screen (like Shift-drag).
+      const { right, down } = camAxes(), f = focal() / cam.dist;
+      cam.tx -= (right[0] * mx + down[0] * my) / f;
+      cam.ty -= (right[1] * mx + down[1] * my) / f;
+      cam.tz -= (right[2] * mx + down[2] * my) / f;
+    }
     zoomAt(t.d / pinch.d, t.x, t.y);
     pinch = t;
   }, true);
