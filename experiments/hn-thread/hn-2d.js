@@ -1073,9 +1073,9 @@ export function mountThread(thread) {
   canvas.addEventListener("pointercancel", endPan);
 
   // Two fingers: pinch to zoom around the point between them, and move them
-  // to pan; in the graph, pinch moves the camera in and out. Watched on the
-  // way down (capture), so it works over cards too and the one-finger pan
-  // above stands aside while two are down.
+  // to pan; in the graph, pinch moves the camera in and out and moving them
+  // slides the graph. Watched on the way down (capture), so it works over
+  // cards too and the one-finger pan above stands aside while two are down.
   const touches = new Map();
   let pinch = null;
   const two = () => { const [a, b] = [...touches.values()]; return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
@@ -1101,6 +1101,14 @@ export function mountThread(thread) {
     const t = two(), k = t.d / pinch.d;
     if (graph) {
       cam.dist = Math.min(homeDist * 2.5, Math.max(120, pinch.dist / k));
+      // Both fingers moving together slide the graph along the screen.
+      const mx = t.x - (pinch.lx ?? pinch.x), my = t.y - (pinch.ly ?? pinch.y);
+      pinch.lx = t.x; pinch.ly = t.y;
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const f = focal() / cam.dist;
+      cam.tx -= (cy * mx - sy * sp * my) / f;
+      cam.ty -= (cp * my) / f;
+      cam.tz -= (-sy * mx - cy * sp * my) / f;
     } else {
       // The board point that was between the fingers stays between them.
       view.s = Math.min(MAX_S, Math.max(MIN_S, pinch.s * k));
