@@ -583,6 +583,27 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/node-editor/node-editor.js">Source</a>
       </div>
     </section>
+    <section class="scene" id="automation">
+      <div class="scene-head"><span class="id">experiment</span><h2>An automation workflow with real tables inside the nodes</h2></div>
+      <p class="gap">
+        The node editor’s board, turned into the kind of tool that passes items of data from node to node.
+        Run sends eight made-up form submissions through a Filter and an IF; every wire then shows how many
+        items went through it, with the IF’s true and false branches in their own colours. Open a node’s
+        Output and it is a real HTML <code>&lt;table&gt;</code>: select a cell and copy it like any web page.
+        Drag a column name out of a table and drop it into another node’s expression field to get
+        <code>{{ $json.name }}</code>, with a live preview of the result under the field. Nothing is sent
+        anywhere: the messages and emails only pretend.
+      </p>
+      <figure class="shot">
+        <img src="showcase/img/automation.jpg" width="1280" height="720" loading="lazy"
+          alt="An automation workflow after a run: Form submitted sends 8 items to Filter, 6 go on to IF, which splits them 3 true and 3 false toward Edit fields and Append to sheet. The IF node's output is open as two tables of names, emails and plans, and Send email shows its expression fields with live previews.">
+        <figcaption>After a run. Counts on the wires, the IF node’s output as two real tables, and expression fields with previews.</figcaption>
+      </figure>
+      <div class="links">
+        <a class="live" href="experiments/automation/index.html">Open automation workflow (live)</a>
+        <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/automation/automation.js">Source</a>
+      </div>
+    </section>
   </main>
 
   <footer>
