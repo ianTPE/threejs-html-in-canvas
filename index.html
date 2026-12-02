@@ -536,6 +536,29 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/graph-view/index.html">Source</a>
       </div>
     </section>
+    <section class="scene" id="hn-thread">
+      <div class="scene-head"><span class="id">experiment</span><h2>A long discussion thread you can read on a canvas</h2></div>
+      <p class="gap">
+        Not from the dataset, and no three.js: a 2D canvas this time. A Hacker News thread is laid out as HTML
+        cards drawn with <code>drawElementImage()</code>, replies to the right and siblings below. Each card has
+        Up and Down buttons that rotate its siblings, so the next comment slides into the first row and you can
+        skim every top-level comment without scrolling past their replies. Click a card to light up its line,
+        and Top brings that line to the first row. Graph turns the thread into a 3D force graph on the same
+        canvas: light up the story or the 1st-level comments, step through them one by one as the graph turns
+        around the story, then go back to 2D with the line you picked on top. The cards stay real DOM, so text
+        selection, links and search all work, and search matches are marked inside the cards.
+      </p>
+      <figure class="shot">
+        <img src="showcase/img/hn-thread.jpg" width="1280" height="720" loading="lazy"
+          alt="A discussion thread drawn as cards: the question “Ask HN: How do you read a 300-comment thread?” on the left, its top-level comments in a column beside it and their replies further right, each comment in English with a Chinese translation and Up and Down buttons on top.">
+        <figcaption>The demo thread at 69%. Every name and comment in it is made up. In a local copy, save a
+          real Hacker News page as <code>experiments/hn-thread/data/thread.html</code> to read that instead.</figcaption>
+      </figure>
+      <div class="links">
+        <a class="live" href="experiments/hn-thread/2d.html">Open thread viewer (live)</a>
+        <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/hn-thread/hn-2d.js">Source</a>
+      </div>
+    </section>
   </main>
 
   <footer>
