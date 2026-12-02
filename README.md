@@ -6,7 +6,10 @@
 
 **展示頁：** <https://iantpe.github.io/threejs-html-in-canvas/>（原始檔 [`index.html`](index.html)），七個場景的 Before / After 對照與即時版連結（英文）；`scenes/` 另有 0439 改寫範例。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
 
-**實驗：** [`experiments/graph-view/`](experiments/graph-view/index.html)，類似 Obsidian 的 3D 筆記關係圖，每個節點都是 HTML 卡片，可拖曳、點選、搜尋（搜尋結果會反白在卡片貼圖裡）。
+**實驗：**
+
+- [`experiments/graph-view/`](experiments/graph-view/index.html)，類似 Obsidian 的 3D 筆記關係圖，每個節點都是 HTML 卡片，可拖曳、點選、搜尋（搜尋結果會反白在卡片貼圖裡）。
+- [`experiments/hn-thread/2d.html`](experiments/hn-thread/2d.html)（[線上版](https://iantpe.github.io/threejs-html-in-canvas/experiments/hn-thread/2d.html)），在 2D canvas 上讀 Hacker News 長討論串：每則留言是 HTML 卡片，回覆往右、同層往下；卡片上的 Up / Down 輪轉同層留言，Top 把點亮的那一列帶到第一排，Graph 切換成 3D 關係圖找路。右上角可切換英文／中文翻譯。預設顯示虛構的示範討論串（[`mock/make-thread.py`](experiments/hn-thread/mock/make-thread.py) 產生）；在本機把 HN 頁面存成 `experiments/hn-thread/data/thread.html`（已列入 .gitignore）就會改讀它。
 
 ## 致謝與授權
 

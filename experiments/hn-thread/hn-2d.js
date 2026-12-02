@@ -80,6 +80,20 @@ const STYLE = `
 .hn2d-card .rot button { all: unset; padding: 2px 10px; border-radius: 6px; cursor: pointer; background: #e2dfd2; color: #333; }
 .hn2d-card .rot button:hover { background: #ffd9bd; }
 .hn2d-card .rot button:focus-visible { outline: 2px solid #ff6600; }
+/* Translations (spans with class "tr") follow the language switch. In 中文 a
+   text or title that has one shows only that; font-size 0 hides the bare
+   English around it. Anything with no translation keeps its English. */
+.hn2d[data-lang="en"] .hn2d-card .tr { display: none; }
+.hn2d[data-lang="zh"] .hn2d-card :is(.text, h1):has(.tr) { font-size: 0; }
+.hn2d[data-lang="zh"] .hn2d-card .text .tr { font-size: 13px; }
+.hn2d[data-lang="zh"] .hn2d-card h1 .tr { font-size: 18px; }
+.hn2d[data-lang="zh"] .hn2d-card .tr { color: inherit; }
+.hn2d-lang { position: fixed; right: 16px; top: 14px; z-index: 1; display: flex; border: 1px solid #3a3d43; border-radius: 8px; overflow: hidden; }
+.hn2d-lang[hidden] { display: none; }
+.hn2d-lang button { all: unset; cursor: pointer; padding: 6px 11px; font-size: 12.5px; background: #26282c; color: #9b998f; }
+.hn2d-lang button:hover { color: #e8e6df; }
+.hn2d-lang button:focus-visible { outline: 2px solid #ff6600; outline-offset: -2px; }
+.hn2d-lang button[aria-pressed="true"] { background: #ff6600; color: #fff; }
 ::highlight(hn2d-hit) { background: #ffe08a; color: #111; }
 ::highlight(hn2d-current) { background: #ff9a4d; color: #111; }
 `;
@@ -111,6 +125,9 @@ export function mountThread(thread) {
     </div>
     <div class="hn2d-hud"><b>Scroll</b> to move · <b>Shift+scroll</b> sideways · <b>Ctrl+scroll</b> or pinch to zoom · <b>drag the background</b> to pan ·
       <b>click a comment</b> to light its branch · <b>▲ Up</b> / <b>▼ Down</b> on a card, or <b>] [</b>, to slide its siblings · <b>↓ ↑</b> next / previous · <b>→ ←</b> next / previous top-level · <b>Top</b> back to the first row · <b>Home</b> back to the story · <b>Esc</b> to clear</div>
+    <div class="hn2d-lang" hidden role="group" aria-label="Language of the comments">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false" lang="zh-Hant">中文</button>
+    </div>
     <div class="hn2d-levels" hidden role="group" aria-label="Light up a level"></div>
     <div class="hn2d-hud hn2d-hud3d" hidden><b>Drag</b> to turn · <b>scroll</b> to zoom · <b>click a comment</b> to light its branch and go to it · <b>Story</b> or <b>1st</b> above to light it, then <b>◀ ▶</b> or <b>↓ ↑</b> to visit them one by one ·
       <b>Top</b> back to 2D with the lit line in the first row · <b>Graph</b> back to 2D as it was · <b>Home</b> whole graph · <b>Esc</b> to clear</div>`;
@@ -560,6 +577,26 @@ export function mountThread(thread) {
   }
   const ancestorOf = (a, b) => { for (let j = b; j !== null; j = nodes[j].up) if (j === a) return true; return false; };
 
+  // ---- Language: English, or the translations a bilingual translator added ----
+  let lang = "en";
+  const shown = (t) => {
+    if (t.parentElement.closest(".tr")) return lang === "zh";
+    const box = t.parentElement.closest(".text, h1");
+    return lang === "en" || !box?.querySelector(".tr");
+  };
+  const langBar = $(".hn2d-lang");
+  function setLang(l) {
+    lang = l;
+    root.dataset.lang = l;
+    for (const b of langBar.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.lang === l));
+    try { localStorage.setItem("hn2d-lang", l); } catch {}
+    measure();
+    if (!graph && !trans) { layout(); animateTo(); }
+    if (searchInput.value.trim()) runSearch();
+    invalidate();
+  }
+  for (const b of langBar.querySelectorAll("button")) b.addEventListener("click", () => lang !== b.dataset.lang && setLang(b.dataset.lang));
+
   // ---- Search: real DOM text, marked inside the cards with the Highlight API ----
   let hits = [], hitAt = -1;
   function runSearch() {
@@ -570,6 +607,7 @@ export function mountThread(thread) {
       for (const n of nodes) {
         const walker = document.createTreeWalker(n.el, NodeFilter.SHOW_TEXT);
         for (let t; (t = walker.nextNode()); ) {
+          if (!shown(t)) continue; // the other language
           const s = t.data.toLowerCase();
           for (let k = s.indexOf(q); k >= 0; k = s.indexOf(q, k + q.length)) {
             const r = new Range();
@@ -1061,6 +1099,10 @@ export function mountThread(thread) {
   addEventListener("resize", resize);
 
   // ---- Start ----
+  langBar.hidden = !root.querySelector(".hn2d-card .tr");
+  lang = (() => { try { return localStorage.getItem("hn2d-lang"); } catch { return null; } })() === "zh" ? "zh" : "en";
+  root.dataset.lang = lang;
+  for (const b of langBar.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
   measure();
   layout();
   for (const n of nodes) { n.x = n.tx; n.y = n.ty; }
