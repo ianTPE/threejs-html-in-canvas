@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HN thread on a 2D canvas · html-in-canvas</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #17181a; color: #d8d6cf; font: 14px/1.5 system-ui, sans-serif; }
+    .missing { max-width: 560px; margin: 15vh auto; padding: 0 20px; }
+    .missing code { color: #ffb380; }
+  </style>
+</head>
+<body>
+  <!-- Reads a saved HN item page from data/thread.html (git-ignored: the
+       comments belong to their authors), or ?src=. Without one it shows
+       mock/thread.html, a made-up thread (?src=mock/thread.html forces it). -->
+  <script type="module">
+    import { parseThread } from "./hn-parse.js";
+    import { mountThread } from "./hn-2d.js";
+    const params = new URLSearchParams(location.search);
+    // Your own saved page if there is one, otherwise the made-up mock thread.
+    let res = null;
+    for (const src of params.get("src") ? [params.get("src")] : ["data/thread.html", "mock/thread.html"]) {
+      res = await fetch(src).catch(() => null);
+      if (res?.ok) break;
+    }
+    if (!res?.ok) {
+      document.body.innerHTML = `<div class="missing"><p>No thread to show. Save a Hacker News item page as
+        <code>experiments/hn-thread/data/thread.html</code> and reload.</p></div>`;
+    } else {
+      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      mountThread(parseThread(doc));
+    }
+  </script>
+</body>
+</html>
