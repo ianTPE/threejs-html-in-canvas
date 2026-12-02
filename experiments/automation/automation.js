@@ -496,7 +496,32 @@ export function mountEditor() {
   let d3 = false, persp = false, camAnim = null, drawOrder = [];
   const cam = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 0, dist: 1000, zk: 0 };
   const stageOf = new Map(); // id → step number: the longest chain of nodes feeding it
+  // In 3D, whatever comes after an IF's "true" output rises and whatever
+  // comes after "false" sinks, so the two branches sit apart. Offsets add up
+  // through nested IFs; 2D (cam.zk = 0) is untouched.
+  const BRANCH = 230;
+  const branchOf = new Map(); // id → { dy, name }
+  function branches() {
+    branchOf.clear();
+    const br = (id, seen = new Set()) => {
+      if (branchOf.has(id)) return branchOf.get(id);
+      if (seen.has(id)) return { dy: 0, name: "" };
+      seen.add(id);
+      const ins = links.filter((l) => l.to[0] === id).map((l) => {
+        const up = br(l.from[0], seen), label = nodes.get(l.from[0]).ports.out[l.from[1]]?.name;
+        const d = label === "true" ? -BRANCH : label === "false" ? BRANCH : 0;
+        return { dy: up.dy + d, name: d ? (up.name ? `${up.name} › ${label}` : label) : up.name };
+      });
+      // Fed from more than one branch: sit between them.
+      const b = !ins.length ? { dy: 0, name: "" } : ins.every((x) => x.name === ins[0].name) ? ins[0] : { dy: ins.reduce((a, x) => a + x.dy, 0) / ins.length, name: "" };
+      branchOf.set(id, b);
+      return b;
+    };
+    for (const id of nodes.keys()) br(id);
+  }
+  const yOf = (n) => n.y + (branchOf.get(n.id)?.dy ?? 0) * cam.zk;
   function stages() {
+    branches();
     stageOf.clear();
     const st = (id, seen = new Set()) => {
       if (stageOf.has(id)) return stageOf.get(id);
@@ -530,7 +555,7 @@ export function mountEditor() {
       const d = Math.hypot(r.x + (n.w * r.s) / 2 - mx, r.y + (n.h * r.s) / 2 - my);
       if (d < bestD) { bestD = d; best = n; }
     }
-    return best ? [best.x + best.w / 2, best.y + best.h / 2, zOf(best)] : [cam.tx, cam.ty, cam.tz];
+    return best ? [best.x + best.w / 2, yOf(best) + best.h / 2, zOf(best)] : [cam.tx, cam.ty, cam.tz];
   }
   // Turn the camera around point P, like a turntable: sideways without limit,
   // up and down short of upside down, so it can always be turned back.
@@ -563,12 +588,12 @@ export function mountEditor() {
   // A node's box on screen, in either mode.
   function rectFor(n) {
     if (!persp) return { x: view.x + n.x * view.s, y: view.y + n.y * view.s, s: view.s, depth: 0, vis: true };
-    const p = project(n.x + n.w / 2, n.y + n.h / 2, zOf(n));
+    const p = project(n.x + n.w / 2, yOf(n) + n.h / 2, zOf(n));
     return { x: p.x - (n.w * p.f) / 2, y: p.y - (n.h * p.f) / 2, s: p.f, depth: p.depth, vis: p.depth > 60 };
   }
   function bounds() {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, k = 0;
-    for (const n of nodes.values()) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h); k = Math.max(k, stageOf.get(n.id) ?? 0); }
+    for (const n of nodes.values()) { const y = n.y + (branchOf.get(n.id)?.dy ?? 0); x0 = Math.min(x0, n.x); y0 = Math.min(y0, y); x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, y + n.h); k = Math.max(k, stageOf.get(n.id) ?? 0); }
     return nodes.size ? { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k } : { x0: 0, y0: 0, x1: 0, y1: 0, cx: 0, cy: 0, k: 0 };
   }
   function animateCam(to, ms, done) {
@@ -589,7 +614,7 @@ export function mountEditor() {
     const { cy, sy, cp, sp } = camAxes(), F = focal(), halfW = innerWidth / 2 - 40, halfH = innerHeight / 2 - 80;
     let dist = 300;
     for (const n of nodes.values()) {
-      const vx = n.x + n.w / 2 - cam.tx, vy = n.y + n.h / 2 - cam.ty, vz = zOf(n) - cam.tz;
+      const vx = n.x + n.w / 2 - cam.tx, vy = yOf(n) + n.h / 2 - cam.ty, vz = zOf(n) - cam.tz;
       const x1 = vx * cy - vz * sy, z1 = vx * sy + vz * cy, y2 = vy * cp - z1 * sp, z2 = vy * sp + z1 * cp;
       dist = Math.max(dist, ((Math.abs(x1) + n.w / 2) * F) / halfW - z2, ((Math.abs(y2) + n.h / 2) * F) / halfH - z2);
     }
@@ -649,28 +674,35 @@ export function mountEditor() {
     // In 3D, a faint plate behind each step of the workflow, with its number.
     if (persp && cam.zk > 0.05) {
       const groups = new Map();
-      for (const n of nodes.values()) { const k = stageOf.get(n.id) ?? 0; if (k < 0) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); }
-      const plates = [...groups].map(([k, ns]) => {
+      for (const n of nodes.values()) {
+        const k = stageOf.get(n.id) ?? 0, name = branchOf.get(n.id)?.name ?? "";
+        if (k < 0) continue;
+        const key = `${k}|${name}`;
+        if (!groups.has(key)) groups.set(key, { k, name, ns: [] });
+        groups.get(key).ns.push(n);
+      }
+      const plates = [...groups.values()].map(({ k, name, ns }) => {
         const pad = 24, z = k * LAYER * cam.zk;
         const x0 = Math.min(...ns.map((n) => n.x)) - pad, x1 = Math.max(...ns.map((n) => n.x + n.w)) + pad;
-        const y0 = Math.min(...ns.map((n) => n.y)) - pad - 22, y1 = Math.max(...ns.map((n) => n.y + n.h)) + pad;
+        const y0 = Math.min(...ns.map(yOf)) - pad - 30, y1 = Math.max(...ns.map((n) => yOf(n) + n.h)) + pad;
         const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => project(x, y, z));
-        return { k, pts, depth: project((x0 + x1) / 2, (y0 + y1) / 2, z).depth };
+        return { k, name, pts, depth: project((x0 + x1) / 2, (y0 + y1) / 2, z).depth };
       }).sort((a, b) => b.depth - a.depth);
-      for (const { k, pts } of plates) {
+      for (const { k, name, pts } of plates) {
         if (pts.some((q) => q.depth < 60)) continue;
         ctx.globalAlpha = cam.zk;
         ctx.beginPath();
         pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
         ctx.closePath();
-        ctx.fillStyle = "#0000000a";
+        const tint = name.endsWith("false") ? "201,119,47" : name.endsWith("true") ? "61,154,98" : "0,0,0";
+        ctx.fillStyle = `rgba(${tint},${name ? 0.07 : 0.04})`;
         ctx.fill();
-        ctx.strokeStyle = "#00000024";
+        ctx.strokeStyle = `rgba(${tint},${name ? 0.3 : 0.14})`;
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.fillStyle = "#7d818b";
         ctx.font = `${Math.max(9, 13 * pts[0].f)}px system-ui, sans-serif`;
-        ctx.fillText(`step ${k + 1}`, pts[0].x + 8 * pts[0].f, pts[0].y + 16 * pts[0].f);
+        ctx.fillText(name ? `step ${k + 1} · ${name}` : `step ${k + 1}`, pts[0].x + 8 * pts[0].f, pts[0].y + 16 * pts[0].f);
       }
       ctx.globalAlpha = 1;
     }
@@ -693,6 +725,7 @@ export function mountEditor() {
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+    drawItems();
 
     // Nodes, back to front. The size is passed explicitly so DPR isn't
     // applied twice; drawing also sets each node's hit-test box, and the last
@@ -1138,7 +1171,8 @@ export function mountEditor() {
       setState(n, down.has(n.id) ? "waiting" : n.K.note ? "" : "not connected");
     }
     const t0 = performance.now();
-    (function tick() { if (running) { invalidate(); requestAnimationFrame(tick); } })();
+    parts.length = 0;
+    (function tick() { if (running || parts.length) { invalidate(); requestAnimationFrame(tick); } })();
     let total = 0, failed = null;
     for (const n of need) {
       const ins = (n.K.inputs ?? []).map((_, slot) => {
@@ -1153,7 +1187,7 @@ export function mountEditor() {
       runningId = n.id;
       n.el.classList.add("running");
       say(`Running ${n.K.title}…`);
-      await wait(n.K.trigger ? 450 : 380);
+      await wait(n.K.trigger ? 350 : 260);
       n.el.classList.remove("running");
       runningId = null;
       let outs;
@@ -1169,6 +1203,7 @@ export function mountEditor() {
       setState(n, outs.length > 1 ? outs.map((o, k) => `${n.K.outputs[k][0]} ${o.length}`).join(" · ") : `✓ ${outs[0]?.length ?? 0} item${outs[0]?.length === 1 ? "" : "s"}`, "ok");
       showOutput(n, outs);
       refreshPreviews(n);
+      if (emit(n, ins, outs)) await wait(FLY + 150);
     }
     running = false;
     runBtn.disabled = false;
@@ -1235,19 +1270,85 @@ export function mountEditor() {
     const label = nodes.get(l.from[0]).ports.out[l.from[1]].name;
     return !c ? "#c8cbd2" : label === "false" ? "#c9772f" : "#3d9a62";
   }
-  function drawFlow(l, x0, y0, x1, y1, ws) {
-    const c = countOn(l);
-    if (runningId === l.to[0] && c) {
-      const k = Math.min(c, 6), t0 = (performance.now() / 900) % 1;
-      ctx.fillStyle = "#3d9a62";
-      for (let j = 0; j < k; j++) {
-        const [x, y] = bez(x0, y0, x1, y1, (t0 + j / k) % 1);
-        ctx.beginPath();
-        ctx.arc(x, y, Math.max(2.5, 4.5 * ws), 0, Math.PI * 2);
-        ctx.fill();
+  // Items leaving a node right after it runs: one marker per item (up to 8
+  // a wire), small cubes in 3D. Items a node let go of (a Filter's rejects)
+  // fall away below it and fade.
+  const FLY = 750, parts = [];
+  const flying = (l) => parts.some((p) => p.l === l);
+  function emit(n, ins, outs) {
+    const now = performance.now();
+    let any = false;
+    outs.forEach((items, slot) => {
+      for (const l of links) {
+        if (l.from[0] !== n.id || l.from[1] !== slot || !items.length) continue;
+        const k = Math.min(items.length, 8);
+        for (let j = 0; j < k; j++) parts.push({ l, t0: now + (j * FLY * 0.45) / k, ms: FLY * 0.55 });
+        any = true;
+      }
+    });
+    const lost = (ins[0]?.length ?? 0) - outs.reduce((a, o) => a + o.length, 0);
+    if (n.kind === "filter" && lost > 0) {
+      for (let j = 0; j < Math.min(lost, 8); j++) parts.push({ n, t0: now + j * 120, ms: 1100, dx: (j - (lost - 1) / 2) * 26 });
+      any = true;
+    }
+    return any;
+  }
+  // A world point (board x, y and layer depth z) on screen.
+  const worldAt = (x, y, z) => (persp ? project(x, y, z) : { x: view.x + x * view.s, y: view.y + y * view.s, f: view.s, depth: 1 });
+  function cube(x, y, r, color, alpha) {
+    ctx.globalAlpha = alpha;
+    if (!persp) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const o = r * 0.55;
+    ctx.fillStyle = color;
+    ctx.fillRect(x - r, y - r + o, 2 * r - o, 2 * r - o); // front
+    ctx.beginPath(); // top, lighter
+    ctx.moveTo(x - r, y - r + o); ctx.lineTo(x - r + o, y - r); ctx.lineTo(x + r, y - r); ctx.lineTo(x + r - o, y - r + o); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = "#ffffff70";
+    ctx.fill();
+    ctx.beginPath(); // side, darker
+    ctx.moveTo(x + r - o, y - r + o); ctx.lineTo(x + r, y - r); ctx.lineTo(x + r, y + r - o); ctx.lineTo(x + r - o, y + r); ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = "#00000038";
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function drawItems() {
+    const now = performance.now();
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i], t = (now - p.t0) / p.ms;
+      if (t >= 1) { parts.splice(i, 1); continue; }
+      if (t < 0) continue;
+      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      if (p.l) {
+        const a = nodes.get(p.l.from[0]), b = nodes.get(p.l.to[0]);
+        if (!a || !b) { parts.splice(i, 1); continue; }
+        const [x0, y0] = portAt(a, "out", p.l.from[1]), [x1, y1] = portAt(b, "in", p.l.to[1]);
+        const [x, y] = bez(x0, y0, x1, y1, e), ws = persp ? (rectFor(a).s + rectFor(b).s) / 2 : view.s;
+        cube(x, y, Math.max(4, (persp ? 9 : 6) * ws), wireColor(p.l), 1);
+      } else {
+        // A rejected item: drops from under the node, turning grey.
+        const n = p.n;
+        if (!nodes.has(n.id)) { parts.splice(i, 1); continue; }
+        const q = worldAt(n.x + n.w / 2 + p.dx, yOf(n) + n.h + 20 + 320 * t * t, zOf(n));
+        if (persp && q.depth < 60) continue;
+        cube(q.x, q.y, Math.max(4, (persp ? 9 : 6) * q.f), "#c23a2f", 1 - t);
       }
     }
-    if (c !== undefined && runningId !== l.to[0]) {
+  }
+  function drawFlow(l, x0, y0, x1, y1, ws) {
+    const c = countOn(l);
+    if (c !== undefined && !flying(l)) {
       const [x, y] = bez(x0, y0, x1, y1, 0.5), text = `${c} item${c === 1 ? "" : "s"}`;
       const f = Math.max(9, 11.5 * Math.min(1.2, ws));
       ctx.font = `600 ${f}px system-ui, sans-serif`;
