@@ -591,13 +591,15 @@ screen.updateHitTest(mesh, camera);</code></pre>
         items went through it, with the IF’s true and false branches in their own colours. Open a node’s
         Output and it is a real HTML <code>&lt;table&gt;</code>: select a cell and copy it like any web page.
         Drag a column name out of a table and drop it into another node’s expression field to get
-        <code>{{ $json.name }}</code>, with a live preview of the result under the field. Nothing is sent
-        anywhere: the messages and emails only pretend.
+        <code>{{ $json.name }}</code>, with a live preview of the result under the field. 3D tilts the board
+        into layers: the IF’s true branch rises and its false branch sinks, items fly along the wires as
+        small cubes (the ones a Filter rejects fall away), and each wire grows a column as tall as its item
+        count. Nothing is sent anywhere: the messages and emails only pretend.
       </p>
       <figure class="shot">
         <img src="showcase/img/automation.jpg" width="1280" height="720" loading="lazy"
-          alt="An automation workflow after a run: Form submitted sends 8 items to Filter, 6 go on to IF, which splits them 3 true and 3 false toward Edit fields and Append to sheet. The IF node's output is open as two tables of names, emails and plans, and Send email shows its expression fields with live previews.">
-        <figcaption>After a run. Counts on the wires, the IF node’s output as two real tables, and expression fields with previews.</figcaption>
+          alt="An automation workflow tilted into 3D after a run: Form submitted, Filter and IF on their own step plates, a green column on each wire as tall as its item count (8, then 6, then 3), the IF's true branch to Edit fields and Send message raised on green plates and its false branch to Append to sheet lowered on an orange plate.">
+        <figcaption>After a run, in 3D. Each column is as tall as the number of items that went down its wire; the true branch sits above, the false branch below.</figcaption>
       </figure>
       <div class="links">
         <a class="live" href="experiments/automation/index.html">Open automation workflow (live)</a>
