@@ -14,6 +14,7 @@
 - [`experiments/hn-thread/2d.html`](experiments/hn-thread/2d.html)（[線上版](https://iantpe.github.io/threejs-html-in-canvas/experiments/hn-thread/2d.html)），在 2D canvas 上讀 Hacker News 長討論串：每則留言是 HTML 卡片，回覆往右、同層往下；卡片上的 Up / Down 輪轉同層留言，Top 把點亮的那一列帶到第一排，Graph 切換成 3D 關係圖找路。右上角可切換英文／中文翻譯。預設顯示虛構的示範討論串（[`mock/make-thread.py`](experiments/hn-thread/mock/make-thread.py) 產生）；在本機把 HN 頁面存成 `experiments/hn-thread/data/thread.html`（已列入 .gitignore）就會改讀它。
 - [`experiments/node-editor/`](experiments/node-editor/index.html)（[線上版](https://iantpe.github.io/threejs-html-in-canvas/experiments/node-editor/index.html)），節點編輯器：每個節點都是 HTML，文字框、滑桿、下拉選單、下載連結都是瀏覽器原生元件。內容是虛構的文字生成圖片流程，同色圓點之間拖曳接線，Run 會真的依連線順序執行、檢查缺少的輸入、沿用快取，但圖片是依提示詞和 seed 畫出的假風景，不會呼叫任何模型。3D 模式把流程的每一步放在各自的一層，節點在 3D 裡照樣能操作。
 - [`experiments/automation/`](experiments/automation/index.html)（[線上版](https://iantpe.github.io/threejs-html-in-canvas/experiments/automation/index.html)），自動化流程編輯器：沿用節點編輯器的畫布，改成資料一筆筆在節點間流動。Run 會把 8 筆虛構的表單資料送過 Filter、IF 等節點，每條線標出通過的筆數，IF 的 true / false 分支各有顏色。每個節點的 Output 是真正的 HTML 表格，可以選取、複製；把欄位名稱拖到其他節點的運算式欄位會插入 `{{ $json.name }}`，欄位下方即時預覽結果。3D 模式裡 IF 的 true 分支往上浮、false 往下沉，執行時資料變成小方塊沿線飛過去（被 Filter 擋掉的會掉落），每條線上立一根和筆數等高的柱子。不會送出任何訊息或信件。
+- [`experiments/webgpu-kiosk/`](experiments/webgpu-kiosk/index.html)（[線上版](https://iantpe.github.io/threejs-html-in-canvas/experiments/webgpu-kiosk/index.html)），同樣的做法換成 WebGPU：用 three.js 的 `WebGPURenderer` 畫一個傾斜的平面，上面是訂位表單，用 `device.queue.drawElementImageToTexture()` 上傳，點擊判定用 `updateElementGeometry()`。除了 html-in-canvas 之外還需要 WebGPU。
 
 ## 致謝與授權
 

@@ -615,6 +615,33 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/automation/automation.js">Source</a>
       </div>
     </section>
+    <section class="scene" id="webgpu-kiosk">
+      <div class="scene-head"><span class="id">experiment</span><h2>The same idea on WebGPU</h2></div>
+      <p class="gap">
+        Everything above uses WebGL, but the proposal has a WebGPU path too:
+        <code>device.queue.drawElementImageToTexture()</code>. This test page draws a small booking form onto a
+        tilted plane with three.js’s <code>WebGPURenderer</code>. The name field, the class dropdown and the Book
+        button are real form controls, hit-tested with <code>updateElementGeometry()</code> as in the WebGL scenes.
+        three.js’s own <code>HTMLTexture</code> (r187) still calls the older <code>copyElementImageToTexture</code>,
+        so the page allocates the texture through three.js and fills it itself, sized with
+        <code>getElementImageDefaultSize()</code>.
+      </p>
+      <figure class="shot">
+        <img src="showcase/img/webgpu-kiosk.jpg" width="1280" height="720" loading="lazy"
+          alt="A tilted screen in a cream frame showing a booking form: Ada Lovelace typed into the passenger name field, First chosen as the class, and the line “Booked: ADA LOVELACE, First” next to the Book button.">
+        <figcaption>Rendered with WebGPU: the name was typed and Book was clicked on the 3D plane.</figcaption>
+      </figure>
+      <p class="note">
+        Two differences from the WebGL helper: WebGPU texture rows run top-down like the DOM, so the plane flips
+        its V coordinate instead of using a flip-Y upload flag. And once a canvas transform is set,
+        <code>getBoundingClientRect()</code> returns the projected quad, so the hit-test mapping has to use the
+        element’s <code>offsetWidth</code> and <code>offsetHeight</code>. Needs WebGPU as well as html-in-canvas.
+      </p>
+      <div class="links">
+        <a class="live" href="experiments/webgpu-kiosk/index.html">Open WebGPU test (live)</a>
+        <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/webgpu-kiosk/index.html">Source</a>
+      </div>
+    </section>
   </main>
 
   <footer>
