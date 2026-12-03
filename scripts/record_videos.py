@@ -131,7 +131,7 @@ def s0478(pg):
     pg.mouse.down(); pg.mouse.move(150, 600, steps=60); pg.mouse.up(); pg.wait_for_timeout(300)
     pg.mouse.move(700, 600)
     pg.wait_for_timeout(700)
-    for _ in range(3): pg.mouse.wheel(0, -120); pg.wait_for_timeout(90)
+    pg.mouse.wheel(0, -120)
     pg.wait_for_timeout(1000)
     glide(pg, '#kioskScreen [data-action="destination"][data-index="2"]'); pg.wait_for_timeout(500)
     glide(pg, '#kioskScreen [data-action="destination"][data-index="1"]'); pg.wait_for_timeout(600)
@@ -139,7 +139,7 @@ def s0478(pg):
     glide(pg, '#kioskScreen [data-action="continue"]'); pg.wait_for_timeout(400)
     pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(900)
     # Zoom in to read the field, then click into the <input> on the 3D screen and type.
-    for _ in range(4): pg.mouse.wheel(0, -120); pg.wait_for_timeout(90)
+    pg.mouse.wheel(0, -120)
     pg.wait_for_timeout(1100)
     x, y = glide(pg, '#ksName'); pg.wait_for_timeout(300)
     pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(300)
@@ -151,7 +151,10 @@ def s0478(pg):
     pg.mouse.move(150, 600, steps=12); pg.mouse.down()
     pg.mouse.move(190, 590, steps=35); pg.mouse.up(); pg.wait_for_timeout(1000)
     glide(pg, '#kioskScreen [data-action="confirm"]'); pg.wait_for_timeout(500)
-    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(4800)
+    pg.mouse.down(); pg.mouse.up(); pg.wait_for_timeout(300)
+    # Zoom back out so the whole ticket shows as it leaves the slot.
+    for _ in range(3): pg.mouse.wheel(0, 120); pg.wait_for_timeout(90)
+    pg.wait_for_timeout(4500)
 
 def s0439(pg):
     pg.wait_for_timeout(1200)

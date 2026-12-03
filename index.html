@@ -491,7 +491,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <figure>
           <p class="label a">After</p>
           <img src="showcase/img/0478-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten kiosk, confirmation step: ADA LOVELACE typed into the passenger name field on the 3D screen, with glare from the glass in front of it across the screen.">
+            alt="Rewritten kiosk, printing step: a ticket for ADA LOVELACE angling out of the slot below the 3D screen, with glare from the glass in front of the screen across it.">
         </figure>
       </div>
       <p class="note">
@@ -506,7 +506,10 @@ screen.updateHitTest(mesh, camera);</code></pre>
         Later I added a pane of glass in front of the screen: a WebGL mesh that only adds the reflection of a few
         bright panels, so the glare moves as you orbit. It isn’t in the DOM, so clicks and typing still reach the
         form behind it, and the form is drawn under the glass like the rest of the scene. A CSS3DRenderer overlay
-        can’t sit behind WebGL glass like that.</p>
+        can’t sit behind WebGL glass like that.
+        After that I redesigned the kiosk itself, so it no longer matches the original’s: the stacked boxes became
+        a rounded casting on two legs with the screen tilted back, the camera starts closer, and the ticket
+        leaves the slot angled forward instead of hanging straight down.</p>
       <div class="links">
         <a class="live" href="scenes/0478/after.html">Open after (live)</a>
         <a href="scenes/0478/before.html">Open original</a>
