@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://iantpe.github.io/threejs-html-in-canvas/showcase/img/0478-og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Rewritten kiosk, confirmation step: ADA LOVELACE typed into the passenger name field on the 3D screen." />
+  <meta property="og:image:alt" content="Rewritten kiosk, confirmation step: ADA LOVELACE typed into the passenger name field on the 3D screen, with glare from the glass in front of it across the screen." />
   <meta name="twitter:card" content="summary_large_image" />
 
   <style>
@@ -1428,6 +1428,52 @@
     );
     screenMesh.position.set(0, 2.48, 0.787);
     kiosk.add(screenMesh);
+
+    // A pane of glass in front of the screen: a plain WebGL mesh, drawn over
+    // the html-in-canvas texture like any other transparent object. It is not
+    // in the DOM, so clicks and typing still reach the form behind it.
+    // The glass only adds what it reflects (additive blending, black base), so
+    // the glare comes from the environment and slides across as the view turns.
+    const glassEnv = new THREE.Scene();
+    glassEnv.add(new THREE.Mesh(
+      new THREE.SphereGeometry(50, 32, 16),
+      new THREE.MeshBasicMaterial({ color: 0x0b1418, side: THREE.BackSide })
+    ));
+    // Bright "windows" behind and above the viewer, where the screen reflects.
+    for (const [x, y, w, h, tilt, glow] of [
+      [-9, 4, 2.2, 30, 0.45, 2.2],
+      [-4, 5, 0.8, 30, 0.45, 1.6],
+      [5, 6, 3.2, 30, 0.45, 1.8],
+      [0, 22, 40, 6, 0, 0.35]
+    ]) {
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(0xeaf6ff).multiplyScalar(glow), side: THREE.DoubleSide })
+      );
+      panel.position.set(x, y, 18);
+      panel.lookAt(0, 0, 0);
+      panel.rotateZ(tilt);
+      glassEnv.add(panel);
+    }
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.62, 1.66),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x000000,
+        roughness: 0.03,
+        metalness: 0,
+        clearcoat: 1,
+        clearcoatRoughness: 0.02,
+        envMap: pmrem.fromScene(glassEnv, 0.015).texture,
+        envMapIntensity: 1.5,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    glass.position.set(0, 2.48, 0.86);
+    glass.renderOrder = 2;
+    kiosk.add(glass);
 
     const ticketCanvas = document.createElement("canvas");
     ticketCanvas.width = 900;

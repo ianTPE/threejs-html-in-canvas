@@ -7,6 +7,7 @@ imageio-ffmpeg. A poster JPEG (last frame) is written next to each video.
 Needs the local server from the repo root: python3 -m http.server 8478
 Usage: .venv/bin/python scripts/record_videos.py [out_dir=showcase/video] [0478] [0959] [0439]
 (default: 0478 and 0959, the ones used on the showcase page)
+0478 is captured at DPR 2 and encoded at 1920x1080, so the screen text stays sharp.
 """
 import base64, io, sys, time
 import imageio_ffmpeg
@@ -58,20 +59,21 @@ def flashes(frames, measure=green_share):
             bad.append(i)
     return bad
 
-def record(url, script, out, size=(1280, 720), css=None, settle=2500, tries=5, check=False):
+def record(url, script, out, size=(1280, 720), css=None, settle=2500, tries=5, check=False, dpr=1, out_size=None):
+    out_size = out_size or size
     for n in range(1, tries + 1):
-        frames, t0, t1 = capture(url, script, size, css, settle)
+        frames, t0, t1 = capture(url, script, size, css, settle, dpr)
         bad = flashes(frames) if check else []
         print(out, "take", n, "flash frames:", bad)
         if not bad: break
     else:
         print(out, "no clean take, keeping the last one")
-    encode(frames, t0, t1, out, size)
+    encode(frames, t0, t1, out, out_size)
 
-def capture(url, script, size, css, settle):
+def capture(url, script, size, css, settle, dpr=1):
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", args=LAUNCH_ARGS, headless=HEADLESS)
-        pg = b.new_page(viewport={"width": size[0], "height": size[1]})
+        pg = b.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=dpr)
         pg.add_init_script(CURSOR)
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -84,7 +86,7 @@ def capture(url, script, size, css, settle):
             cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
         cdp.on("Page.screencastFrame", on_frame)
         cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92,
-                  "maxWidth": size[0], "maxHeight": size[1], "everyNthFrame": 1})
+                  "maxWidth": size[0] * dpr, "maxHeight": size[1] * dpr, "everyNthFrame": 1})
         t0 = time.monotonic()
         script(pg)
         t1 = time.monotonic()
@@ -97,7 +99,7 @@ def encode(frames, t0, t1, out, size):
     # Resample to constant FPS: at each tick show the latest frame received.
     n = int((t1 - t0) * FPS)
     w = imageio_ffmpeg.write_frames(out, size, fps=FPS, codec="libx264", pix_fmt_out="yuv420p",
-                                    output_params=["-crf", "23", "-preset", "slow", "-movflags", "+faststart"])
+                                    output_params=["-crf", "23", "-preset", "slow", "-movflags", "+faststart"], macro_block_size=8)
     w.send(None)
     j, last = 0, None
     for i in range(n):
@@ -106,12 +108,14 @@ def encode(frames, t0, t1, out, size):
         if j:
             if last is None or last[0] != j:
                 img = Image.open(io.BytesIO(base64.b64decode(frames[j - 1][1]))).convert("RGB")
-                if img.size != size: img = img.resize(size)
+                if img.size != size: img = img.resize(size, Image.LANCZOS)
                 last = (j, img.tobytes())
             w.send(last[1])
     w.close()
     # Poster: last frame
-    Image.open(io.BytesIO(base64.b64decode(frames[-1][1]))).convert("RGB").save(out.replace(".mp4", "-poster.jpg"), quality=85)
+    poster = Image.open(io.BytesIO(base64.b64decode(frames[-1][1]))).convert("RGB")
+    if poster.size != size: poster = poster.resize(size, Image.LANCZOS)
+    poster.save(out.replace(".mp4", "-poster.jpg"), quality=85)
 
 def center(pg, sel):
     r = pg.locator(sel).first.evaluate("e => { const b = e.getBoundingClientRect(); return [b.x + b.width/2, b.y + b.height/2]; }")
@@ -121,6 +125,10 @@ def glide(pg, sel, steps=25):
     x, y = center(pg, sel); pg.mouse.move(x, y, steps=steps); return x, y
 
 def s0478(pg):
+    # Open with a slow orbit so the glare slides across the glass over the screen.
+    pg.mouse.move(150, 600); pg.wait_for_timeout(400); pg.mouse.down()
+    pg.mouse.move(260, 600, steps=60); pg.mouse.up(); pg.wait_for_timeout(300)
+    pg.mouse.down(); pg.mouse.move(150, 600, steps=60); pg.mouse.up(); pg.wait_for_timeout(300)
     pg.mouse.move(700, 600)
     pg.wait_for_timeout(700)
     for _ in range(3): pg.mouse.wheel(0, -120); pg.wait_for_timeout(90)
@@ -173,7 +181,8 @@ if __name__ == "__main__":
     out = args.pop(0) if args and not args[0].isdigit() else "showcase/video"
     which = args or ["0478", "0959"]  # 0439 is no longer on the showcase; pass it explicitly
     if "0478" in which:
-        record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4")
+        record("http://127.0.0.1:8478/scenes/0478/after.html", s0478, f"{out}/0478-after.mp4",
+               dpr=2, out_size=(1920, 1080))
     if "0959" in which:
         record("http://127.0.0.1:8478/scenes/0959/after.html", s0959, f"{out}/0959-after.mp4",
                css="#masthead, #reading, #legend, #world-labels { visibility: hidden }", check=True)

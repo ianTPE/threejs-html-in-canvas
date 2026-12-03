@@ -476,10 +476,11 @@ screen.updateHitTest(mesh, camera);</code></pre>
       </p>
       <figure class="video">
         <video src="showcase/video/0478-after.mp4" poster="showcase/video/0478-after-poster.jpg"
-          width="1280" height="720" muted loop playsinline controls preload="metadata"
-          aria-label="Screen recording: choosing Harbor City on the 3D kiosk screen, typing the passenger name Ada Lovelace into a text field on that screen, fixing a typo, and printing a ticket that shows the name"></video>
-        <figcaption>After, 21 s: pick Harbor City, click into the name field on the 3D screen, type (with a typo
-          fixed by Backspace), orbit, confirm. The printed ticket carries the name.</figcaption>
+          width="1920" height="1080" muted loop playsinline controls preload="metadata"
+          aria-label="Screen recording: orbiting the kiosk so glare slides across the glass over its screen, then, through the glass, choosing Harbor City on the 3D kiosk screen, typing the passenger name Ada Lovelace into a text field on that screen, fixing a typo, and printing a ticket that shows the name"></video>
+        <figcaption>After, 24 s: orbit to see the glare move on the glass, then pick Harbor City, click into the name
+          field on the 3D screen, type (with a typo fixed by Backspace), orbit, confirm, all through the glass. The
+          printed ticket carries the name.</figcaption>
       </figure>
       <div class="pair">
         <figure>
@@ -490,7 +491,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <figure>
           <p class="label a">After</p>
           <img src="showcase/img/0478-scene-after.jpg" width="1280" height="720" loading="lazy"
-            alt="Rewritten kiosk, confirmation step: ADA LOVELACE typed into the passenger name field on the 3D screen.">
+            alt="Rewritten kiosk, confirmation step: ADA LOVELACE typed into the passenger name field on the 3D screen, with glare from the glass in front of it across the screen.">
         </figure>
       </div>
       <p class="note">
@@ -501,7 +502,11 @@ screen.updateHitTest(mesh, camera);</code></pre>
         left-aligned from x=835 so it ran off the ticket’s right edge, is now right-aligned. The block code,
         whose last row ran past the bottom edge, is smaller so it fits. Printing now feeds the ticket out of the
         slot (clipped at the slot) instead of stretching it vertically from 2% to full height.
-        I removed the raycaster picking and rectangle table. The port alone was 390 lines added and 646 removed.</p>
+        I removed the raycaster picking and rectangle table. The port alone was 390 lines added and 646 removed.
+        Later I added a pane of glass in front of the screen: a WebGL mesh that only adds the reflection of a few
+        bright panels, so the glare moves as you orbit. It isn’t in the DOM, so clicks and typing still reach the
+        form behind it, and the form is drawn under the glass like the rest of the scene. A CSS3DRenderer overlay
+        can’t sit behind WebGL glass like that.</p>
       <div class="links">
         <a class="live" href="scenes/0478/after.html">Open after (live)</a>
         <a href="scenes/0478/before.html">Open original</a>
