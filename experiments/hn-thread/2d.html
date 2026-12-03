@@ -18,28 +18,91 @@
     html, body { margin: 0; height: 100%; background: #17181a; color: #d8d6cf; font: 14px/1.5 system-ui, sans-serif; }
     .missing { max-width: 560px; margin: 15vh auto; padding: 0 20px; }
     .missing code { color: #ffb380; }
+    .missing a { color: #ffb380; }
+    /* Open a live thread: above the viewer, which covers the page. */
+    .open-thread {
+      position: fixed; right: 16px; top: 8px; z-index: 2147483001; display: flex; gap: 6px; align-items: center;
+      padding: 6px; border-radius: 10px; background: #17181ae6; font-size: 12px;
+    }
+    /* Under the EN / 中文 switch when a thread has translations. */
+    body:has(.hn2d-lang:not([hidden])) .open-thread { top: 50px; }
+    .open-thread input {
+      all: unset; box-sizing: border-box; width: 260px; padding: 6px 10px; border-radius: 7px;
+      background: #1f2023; color: #e8e6df; border: 1px solid #3a3d43; font-size: 12.5px;
+    }
+    .open-thread input::placeholder { color: #77756e; }
+    .open-thread button, .open-thread a {
+      all: unset; cursor: pointer; padding: 6px 11px; border-radius: 7px; font-size: 12.5px;
+      background: #26282c; color: #e8e6df; border: 1px solid #3a3d43;
+    }
+    .open-thread :is(button, a):hover { border-color: #ff6600; }
+    .open-thread :is(button, a, input):focus-visible { outline: 2px solid #ff6600; outline-offset: 2px; }
+    @media (max-width: 700px) {
+      .open-thread, body:has(.hn2d-lang:not([hidden])) .open-thread { left: 12px; right: 12px; top: auto; bottom: 8px; }
+      .open-thread input { flex: 1; width: auto; }
+      .hn2d-hud { bottom: 58px !important; } /* keep the help line above the Open box */
+    }
   </style>
 </head>
 <body>
-  <!-- Reads a saved HN item page from data/thread.html (git-ignored: the
+  <!-- With ?id= (an HN item id or link) it loads that thread live from the
+       public HN APIs, in the visitor's browser; nothing is stored. Otherwise it
+       reads a saved HN item page from data/thread.html (git-ignored: the
        comments belong to their authors), or ?src=. Without one it shows
        mock/thread.html, a made-up thread (?src=mock/thread.html forces it). -->
+  <form class="open-thread" role="search" aria-label="Open a Hacker News thread">
+    <input name="thread" placeholder="HN thread link or id" aria-label="Hacker News thread link or id" autocomplete="off">
+    <button type="submit">Open</button>
+  </form>
   <script type="module">
     import { parseThread } from "./hn-parse.js";
+    import { fetchThread, itemId } from "./hn-api.js";
     import { mountThread } from "./hn-2d.js";
     const params = new URLSearchParams(location.search);
-    // Your own saved page if there is one, otherwise the made-up mock thread.
-    let res = null;
-    for (const src of params.get("src") ? [params.get("src")] : ["data/thread.html", "mock/thread.html"]) {
-      res = await fetch(src).catch(() => null);
-      if (res?.ok) break;
-    }
-    if (!res?.ok) {
-      document.body.innerHTML = `<div class="missing"><p>No thread to show. Save a Hacker News item page as
-        <code>experiments/hn-thread/data/thread.html</code> and reload.</p></div>`;
+    const form = document.querySelector(".open-thread");
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const id = itemId(form.elements.thread.value);
+      if (!id) { form.elements.thread.setCustomValidity("Paste a news.ycombinator.com/item?id=… link or an item id."); form.elements.thread.reportValidity(); return; }
+      location.search = `?id=${id}`;
+    });
+    form.elements.thread.addEventListener("input", () => form.elements.thread.setCustomValidity(""));
+
+    const box = (html) => { document.body.querySelector(".missing")?.remove(); document.body.insertAdjacentHTML("afterbegin", `<div class="missing">${html}</div>`); };
+
+    if (params.get("id")) {
+      const id = itemId(params.get("id"));
+      form.elements.thread.value = id ?? params.get("id");
+      try {
+        box(`<p>Loading…</p>`);
+        const thread = await fetchThread(params.get("id"), (msg) => { document.querySelector(".missing p").textContent = msg; });
+        document.querySelector(".missing")?.remove();
+        document.title = `${thread.story.title.textContent} · HN thread on a 2D canvas`;
+        mountThread(thread);
+        // Link back to the thread on HN, next to the Open box.
+        const hn = Object.assign(document.createElement("a"), {
+          href: `https://news.ycombinator.com/item?id=${thread.story.id}`, textContent: "On HN ↗", target: "_blank", rel: "noopener noreferrer",
+        });
+        form.append(hn);
+      } catch (err) {
+        box(`<p>Couldn't load that thread: ${String(err.message).replace(/[<&]/g, (c) => ({ "<": "&lt;", "&": "&amp;" })[c])}</p>
+          <p><a href="2d.html">Back to the demo thread</a></p>`);
+      }
     } else {
-      const doc = new DOMParser().parseFromString(await res.text(), "text/html");
-      mountThread(parseThread(doc));
+      // Your own saved page if there is one, otherwise the made-up mock thread.
+      let res = null;
+      for (const src of params.get("src") ? [params.get("src")] : ["data/thread.html", "mock/thread.html"]) {
+        res = await fetch(src).catch(() => null);
+        if (res?.ok) break;
+      }
+      if (!res?.ok) {
+        box(`<p>No thread to show. Paste a Hacker News thread link below right, or save an HN item page as
+          <code>experiments/hn-thread/data/thread.html</code> and reload.</p>`);
+      } else {
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        mountThread(parseThread(doc));
+      }
     }
   </script>
 </body>

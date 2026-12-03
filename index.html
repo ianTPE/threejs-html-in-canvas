@@ -557,15 +557,19 @@ screen.updateHitTest(mesh, camera);</code></pre>
         around the story, then go back to 2D with the line you picked on top. The cards stay real DOM, so text
         selection, links and search all work, and search matches are marked inside the cards. The EN / 中文 switch in the corner
         shows the translations a bilingual translator extension adds to the page, if there are any.
+        Paste any Hacker News thread link into the box in the corner and the page loads it live from the
+        public HN APIs, in your browser: the comments come from the Algolia HN API and the reply order from the
+        official one, so they appear in the same order as on HN. Nothing is stored.
       </p>
       <figure class="shot">
         <img src="showcase/img/hn-thread.jpg" width="1280" height="720" loading="lazy"
           alt="A discussion thread drawn as cards: the question “Ask HN: How do you read a 300-comment thread?” on the left, its top-level comments in a column beside it and their replies further right, each with Up and Down buttons on top, and an EN / 中文 switch in the top right corner.">
-        <figcaption>The demo thread at 69%. Every name and comment in it is made up. In a local copy, save a
-          real Hacker News page as <code>experiments/hn-thread/data/thread.html</code> to read that instead.</figcaption>
+        <figcaption>The demo thread at 69%. Every name and comment in it is made up. To read a real thread, paste
+          its Hacker News link into the box in the top right corner.</figcaption>
       </figure>
       <div class="links">
         <a class="live" href="experiments/hn-thread/2d.html">Open thread viewer (live)</a>
+        <a href="experiments/hn-thread/2d.html?id=8863">Example: a real thread</a>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/hn-thread/hn-2d.js">Source</a>
       </div>
     </section>

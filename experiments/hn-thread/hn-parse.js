@@ -13,7 +13,7 @@
 
 const KEEP = new Set(["P", "A", "I", "EM", "B", "STRONG", "CODE", "PRE", "BR", "U"]);
 
-function clean(src) {
+export function clean(src) {
   const out = document.createDocumentFragment();
   for (const n of src.childNodes) {
     if (n.nodeType === Node.TEXT_NODE) { out.append(n.data); continue; }
