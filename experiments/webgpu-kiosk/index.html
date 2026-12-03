@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>html-in-canvas on WebGPU: a live form on a 3D plane</title>
+  <meta name="description" content="Test page: an HTML form uploaded into a three.js WebGPURenderer texture with GPUQueue.drawElementImageToTexture, hit-tested with updateElementGeometry.">
+  <style>
+    html, body { margin: 0; height: 100%; background: #dfe7e3; font-family: system-ui, sans-serif; }
+    canvas#scene { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    /* The form drawn onto the plane. Fixed CSS size: the plane is 1.6 × 1. */
+    #screen {
+      width: 640px; height: 400px; box-sizing: border-box; padding: 28px 32px;
+      background: #103634; color: #f4efe0; font: 18px/1.4 system-ui, sans-serif;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    #screen h1 { margin: 0; font: 500 34px/1.1 Georgia, serif; }
+    #screen label { display: grid; gap: 6px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
+    #screen input, #screen select {
+      font: 20px system-ui, sans-serif; padding: 10px 12px; border-radius: 8px;
+      border: 2px solid #5f8f86; background: #f4efe0; color: #103634;
+    }
+    #screen input:user-invalid { border-color: #ff8a65; }
+    #screen .row { display: flex; gap: 12px; align-items: center; }
+    #screen button {
+      font: 600 18px system-ui, sans-serif; padding: 12px 18px; border-radius: 8px; border: 0;
+      background: #ece5c8; color: #103634; cursor: pointer;
+    }
+    #screen button:hover { background: #fff7d6; }
+    #screen button:disabled { opacity: .45; cursor: not-allowed; }
+    #screen output { font-size: 16px; color: #b9d8cf; }
+    #log {
+      position: fixed; left: 12px; bottom: 12px; max-width: min(560px, calc(100vw - 24px));
+      margin: 0; padding: 10px 12px; border-radius: 10px; background: #102a2acc; color: #e8f2ee;
+      font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; pointer-events: none;
+    }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+      "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <pre id="log" aria-live="polite"></pre>
+
+  <!-- Moved into the canvas at startup and drawn onto the plane. -->
+  <form id="screen" onsubmit="return false">
+    <h1>Book a seat</h1>
+    <label>Passenger name
+      <input id="name" required pattern="[A-Za-z][A-Za-z '\-]*" maxlength="26" placeholder="As on your ID" autocomplete="off">
+    </label>
+    <label>Class
+      <select id="cls"><option>Standard</option><option>First</option><option>Quiet carriage</option></select>
+    </label>
+    <div class="row">
+      <button id="book" type="submit" disabled>Book</button>
+      <output id="out">Type a name to book.</output>
+    </div>
+  </form>
+
+  <script type="module">
+    import * as THREE from "three/webgpu";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const log = document.getElementById("log");
+    const lines = {};
+    function show(key, value) { lines[key] = value; log.textContent = Object.entries(lines).map(([k, v]) => `${k}: ${v}`).join("\n"); }
+
+    const canvas = document.getElementById("scene");
+    const form = document.getElementById("screen");
+    const supported = "requestPaint" in HTMLCanvasElement.prototype &&
+      typeof GPUQueue !== "undefined" && "drawElementImageToTexture" in GPUQueue.prototype;
+    show("drawElementImageToTexture", supported ? "yes" : "no (needs Chrome 158+ or the latest Edge with WebGPU)");
+
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+    await renderer.init();
+    show("backend", renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL 2 fallback (no html-in-canvas upload)");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdfe7e3);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x88998f, 2.2));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(3, 5, 4);
+    scene.add(sun);
+
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(1.2, 0.5, 3.4);
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.target.set(0, 0, 0);
+
+    // A simple stand: a frame around the plane, tilted back like a kiosk screen.
+    const head = new THREE.Group();
+    head.rotation.set(-0.22, -0.25, 0);
+    scene.add(head);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.18, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xefe6d2, roughness: 0.5 }));
+    frame.position.z = -0.065;
+    head.add(frame);
+
+    // --- html-in-canvas on WebGPU -------------------------------------------
+    // The form becomes a drawable child of the WebGPU canvas. three.js r187's
+    // own HTMLTexture still targets the older API (copyElementImageToTexture),
+    // so this page allocates a plain texture through three.js and fills it with
+    // GPUQueue.drawElementImageToTexture() on each paint event.
+    canvas.setAttribute("content", "drawable");
+    form.setAttribute("drawable", "");
+    canvas.appendChild(form);
+
+    const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.flipY = false; // the snapshot is uploaded as-is; the plane's UVs flip it
+
+    const geometry = new THREE.PlaneGeometry(1.6, 1);
+    // WebGPU texture rows run top-down, like the DOM, so flip V on the plane.
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    const screen = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture }));
+    head.add(screen);
+
+    const device = renderer.backend.device;
+    let allocated = [0, 0], uploads = 0;
+
+    function snapshotSize() {
+      try {
+        const s = canvas.getElementImageDefaultSize(form);
+        return [Math.ceil(s.width), Math.ceil(s.height)];
+      } catch {
+        const r = form.getBoundingClientRect();
+        const scale = canvas.width / canvas.clientWidth;
+        return [Math.ceil(r.width * scale), Math.ceil(r.height * scale)];
+      }
+    }
+
+    function allocate() {
+      const [w, h] = snapshotSize();
+      if (allocated[0] === w && allocated[1] === h) return;
+      texture.dispose();
+      texture.image = { data: new Uint8Array(w * h * 4), width: w, height: h };
+      texture.needsUpdate = true;
+      renderer.initTexture(texture);
+      allocated = [w, h];
+      show("texture", `${w} × ${h} (CSS ${form.offsetWidth} × ${form.offsetHeight}, DPR ${renderer.getPixelRatio()})`);
+    }
+
+    function upload() {
+      if (!supported || !renderer.backend.isWebGPUBackend) return;
+      allocate();
+      // Private: three.js keeps the GPUTexture in its backend data.
+      const gpuTexture = renderer.backend.get(texture).texture;
+      if (!(gpuTexture instanceof GPUTexture)) { show("upload", "no GPUTexture handle"); return; }
+      device.pushErrorScope("validation");
+      device.queue.drawElementImageToTexture(
+        { source: form },
+        { texture: gpuTexture, size: { width: allocated[0], height: allocated[1] } }
+      );
+      device.popErrorScope().then((e) => { if (e) show("upload error", e.message); });
+      show("uploads", ++uploads);
+    }
+
+    canvas.addEventListener("paint", (event) => {
+      if (event.changedElements.includes(form)) upload();
+    });
+    if (supported) canvas.requestPaint();
+
+    // --- Hit testing -----------------------------------------------------------
+    // Same mapping as lib/html-texture.js: element px -> plane -> clip -> canvas CSS px.
+    const local = new THREE.Matrix4(), toCss = new THREE.Matrix4(), m = new THREE.Matrix4();
+    function updateHitTest() {
+      if (!canvas.updateElementGeometry) return;
+      // The layout size, not getBoundingClientRect(): once a canvas transform is
+      // set, the bounding rect is the projected quad.
+      const width = form.offsetWidth, height = form.offsetHeight;
+      local.set(1.6 / width, 0, 0, -0.8, 0, -1 / height, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1);
+      const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      toCss.set(cw / 2, 0, 0, cw / 2, 0, -ch / 2, 0, ch / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+      m.multiplyMatrices(toCss, camera.projectionMatrix)
+        .multiply(camera.matrixWorldInverse).multiply(screen.matrixWorld).multiply(local);
+      const e = m.elements;
+      e[2] = e[6] = e[14] = 0; e[10] = 1;
+      canvas.updateElementGeometry(form, { canvasTransform: DOMMatrix.fromFloat64Array(Float64Array.from(e)) });
+    }
+
+    // --- The form -----------------------------------------------------------------
+    const name = document.getElementById("name"), book = document.getElementById("book"), out = document.getElementById("out");
+    form.addEventListener("input", () => { book.disabled = !name.checkValidity(); });
+    form.addEventListener("submit", () => {
+      out.textContent = `Booked: ${name.value.toUpperCase()}, ${document.getElementById("cls").value}`;
+    });
+    // Events on the form bubble up to the canvas, where OrbitControls listens:
+    // stop them at the form so pressing a field doesn't start an orbit.
+    for (const type of ["pointerdown", "wheel", "keydown"]) {
+      form.addEventListener(type, (event) => event.stopPropagation());
+    }
+
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight, false);
+    });
+
+    renderer.setAnimationLoop(() => {
+      controls.update();
+      renderer.render(scene, camera);
+      updateHitTest();
+    });
+    window.__test = { renderer, texture, form, get uploads() { return uploads; } };
+  </script>
+</body>
+</html>
