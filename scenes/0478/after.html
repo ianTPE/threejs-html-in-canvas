@@ -1118,11 +1118,11 @@
       100
     );
 
-    const cameraTarget = new THREE.Vector3(-0.15, 1.65, 0);
+    const cameraTarget = new THREE.Vector3(-0.45, 1.9, 0);
     const cameraGoal = {
-      theta: 0.47,
-      phi: 1.16,
-      radius: 8.3
+      theta: 0.3,
+      phi: 1.2,
+      radius: 7.2
     };
     const cameraCurrent = {
       theta: cameraGoal.theta,
@@ -1354,27 +1354,85 @@
     kiosk.rotation.y = -0.08;
     scene.add(kiosk);
 
-    addCylinder(kiosk, 1.25, 1.4, 0.24, 8, [0, 0.12, 0], 0x173740);
-    addBox(kiosk, [1.9, 0.42, 1.38], [0, 0.39, 0], 0xe8e1d3);
-    addBox(kiosk, [2.75, 3.2, 1.25], [0, 2.06, 0], 0xf3ecdf);
-    addBox(kiosk, [2.96, 0.22, 1.43], [0, 3.76, 0], 0x173740);
-    addBox(kiosk, [2.48, 0.09, 1.31], [0, 3.59, 0], 0x36535a);
+    // The kiosk body is restyled from the original's stacked boxes: rounded
+    // slabs with soft shading. The screen, slot and plaque stay where they were.
+    function roundedBox(parent, [w, h, d], position, color, radius, extra = {}) {
+      const bevel = Math.min(0.03, d / 4);
+      const r = Math.max(Math.min(radius, w / 2, h / 2) - bevel, 0.001);
+      const x = -w / 2 + bevel, y = -h / 2 + bevel;
+      const iw = w - 2 * bevel, ih = h - 2 * bevel;
+      const shape = new THREE.Shape();
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + iw - r, y);
+      shape.quadraticCurveTo(x + iw, y, x + iw, y + r);
+      shape.lineTo(x + iw, y + ih - r);
+      shape.quadraticCurveTo(x + iw, y + ih, x + iw - r, y + ih);
+      shape.lineTo(x + r, y + ih);
+      shape.quadraticCurveTo(x, y + ih, x, y + ih - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: d - 2 * bevel,
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 3,
+        curveSegments: 10
+      });
+      geometry.translate(0, 0, -(d - 2 * bevel) / 2);
+      const mesh = new THREE.Mesh(
+        geometry,
+        material(color, { flatShading: false, roughness: 0.55, ...extra })
+      );
+      mesh.position.set(...position);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
 
-    // Dark side panels and lower service door.
-    addBox(kiosk, [0.11, 2.72, 0.93], [-1.43, 1.98, -0.02], 0x2a4850);
-    addBox(kiosk, [0.11, 2.72, 0.93], [1.43, 1.98, -0.02], 0x2a4850);
-    addBox(kiosk, [1.65, 0.68, 0.07], [0, 0.83, 0.64], 0x29464d);
-    addBox(kiosk, [1.76, 0.12, 0.09], [0, 1.28, 0.68], 0x102a32);
-    addBox(kiosk, [1.96, 0.08, 0.09], [0, 1.38, 0.67], 0xb8c2bc);
-
-    // Screen frame.
-    addBox(
-      kiosk,
-      [2.78, 1.84, 0.18],
-      [0, 2.48, 0.69],
-      0x102a32,
-      { roughness: 0.5 }
+    // A continuous enamel casting carries the display on two splayed legs.
+    // The open arch below the printer leaves clearance for the hanging ticket.
+    const enamel = 0x196369;
+    const ivory = 0xf1e3c7;
+    const casting = new THREE.Shape();
+    casting.moveTo(-1.27, 0.07);
+    casting.bezierCurveTo(-1.24, 0.52, -1.04, 0.98, -1.22, 1.62);
+    casting.bezierCurveTo(-1.36, 2.1, -1.46, 2.65, -1.4, 3.04);
+    casting.quadraticCurveTo(-1.35, 3.32, -1.04, 3.32);
+    casting.lineTo(1.04, 3.32);
+    casting.quadraticCurveTo(1.35, 3.32, 1.4, 3.04);
+    casting.bezierCurveTo(1.46, 2.65, 1.36, 2.1, 1.22, 1.62);
+    casting.bezierCurveTo(1.04, 0.98, 1.24, 0.52, 1.27, 0.07);
+    casting.lineTo(0.94, 0.07);
+    casting.bezierCurveTo(0.78, 0.55, 0.75, 0.93, 0, 0.93);
+    casting.bezierCurveTo(-0.75, 0.93, -0.78, 0.55, -0.94, 0.07);
+    casting.closePath();
+    const shell = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(casting, {
+        depth: 0.57, bevelThickness: 0.085, bevelSize: 0.075,
+        bevelSegments: 5, curveSegments: 24
+      }),
+      material(enamel, { roughness: 0.38, metalness: 0.16, flatShading: false })
     );
+    shell.position.z = -0.38;
+    shell.castShadow = shell.receiveShadow = true;
+    kiosk.add(shell);
+    for (const x of [-1.1, 1.1]) {
+      roundedBox(kiosk, [0.48, 0.09, 0.95], [x, 0.045, -0.07], 0x203638, 0.045);
+    }
+
+    roundedBox(kiosk, [2.44, 0.40, 0.78], [0, 1.32, 0.45], ivory, 0.18);
+    roundedBox(kiosk, [2.13, 0.085, 0.032], [0, 1.22, 0.84], 0x203638, 0.04);
+
+    // Screen head, tilted back. The screen and the glass are added to it below.
+    const head = new THREE.Group();
+    head.position.set(0, 2.45, 0.35);
+    head.rotation.x = -0.22;
+    kiosk.add(head);
+    roundedBox(head, [2.94, 2.03, 0.58], [0, 0, -0.025], enamel, 0.25);
+    roundedBox(head, [2.90, 1.99, 0.12], [0, 0, 0.275], ivory, 0.22);
+    roundedBox(head, [2.72, 1.78, 0.06], [0, 0, 0.34], 0x14191c, 0.08, { roughness: 0.35 });
 
     // Dynamic accent bar below the screen.
     const beaconMaterial = material(selected().color, {
@@ -1383,8 +1441,8 @@
     });
     const beacon = addBox(
       kiosk,
-      [1.45, 0.055, 0.055],
-      [0, 1.46, 0.69],
+      [0.7, 0.04, 0.02],
+      [0.3, 1.405, 0.86],
       selected().color,
       { emissive: selected().color, emissiveIntensity: 0.18 }
     );
@@ -1399,7 +1457,8 @@
       new THREE.IcosahedronGeometry(0.085, 1),
       lampMaterial
     );
-    lamp.position.set(0.68, 0.9, 0.69);
+    lamp.position.set(0.86, 1.4, 0.86);
+    lamp.scale.setScalar(0.6);
     kiosk.add(lamp);
 
     // -------------------------------------------------------------------------
@@ -1426,8 +1485,8 @@
       new THREE.PlaneGeometry(2.56, 1.6),
       screenMaterial
     );
-    screenMesh.position.set(0, 2.48, 0.787);
-    kiosk.add(screenMesh);
+    screenMesh.position.set(0, 0, 0.375);
+    head.add(screenMesh);
 
     // A pane of glass in front of the screen: a plain WebGL mesh, drawn over
     // the html-in-canvas texture like any other transparent object. It is not
@@ -1441,9 +1500,9 @@
     ));
     // Bright "windows" behind and above the viewer, where the screen reflects.
     for (const [x, y, w, h, tilt, glow] of [
-      [-9, 4, 2.2, 30, 0.45, 2.2],
-      [-4, 5, 0.8, 30, 0.45, 1.6],
-      [5, 6, 3.2, 30, 0.45, 1.8],
+      [-9, 4, 1.6, 30, 0.45, 1.6],
+      [-4, 5, 0.6, 30, 0.45, 1.2],
+      [5, 6, 1.4, 30, 0.45, 1.2],
       [0, 22, 40, 6, 0, 0.35]
     ]) {
       const panel = new THREE.Mesh(
@@ -1465,15 +1524,15 @@
         clearcoat: 1,
         clearcoatRoughness: 0.02,
         envMap: pmrem.fromScene(glassEnv, 0.015).texture,
-        envMapIntensity: 1.5,
+        envMapIntensity: 1.1,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
-    glass.position.set(0, 2.48, 0.86);
+    glass.position.set(0, 0, 0.4);
     glass.renderOrder = 2;
-    kiosk.add(glass);
+    head.add(glass);
 
     const ticketCanvas = document.createElement("canvas");
     ticketCanvas.width = 900;
@@ -1487,14 +1546,16 @@
 
     const ticketPivot = new THREE.Group();
     ticketPivot.position.set(0, 1.22, 0.86);
+    // The ticket leaves the slot angled forward and down, not straight down.
+    ticketPivot.rotation.x = -0.75;
     ticketPivot.visible = false;
     kiosk.add(ticketPivot);
 
-    // Printing feeds the ticket down out of the slot instead of stretching it:
-    // everything above the slot (still "inside" the printer) is clipped away.
+    // Printing feeds the ticket out of the slot instead of stretching it:
+    // everything behind the slot face (still "inside" the printer) is clipped away.
     // The plane is in world space, so it is recomputed from the kiosk each frame.
     const TICKET_HEIGHT = 1.088;
-    const slotLocal = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.22);
+    const slotLocal = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.85);
     const ticketClip = new THREE.Plane();
     const ticketMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(2.04, TICKET_HEIGHT),
@@ -1528,7 +1589,8 @@
       new THREE.PlaneGeometry(0.76, 0.19),
       new THREE.MeshBasicMaterial({ map: plaqueTexture })
     );
-    plaque.position.set(-0.72, 1.53, 0.637);
+    plaque.position.set(-0.55, 1.405, 0.858);
+    plaque.scale.setScalar(0.62);
     kiosk.add(plaque);
 
     function roundedRect(ctx, x, y, width, height, radius) {
@@ -2252,7 +2314,7 @@
       lampMaterial.emissiveIntensity =
         state === "printing" ? 0.65 + Math.sin(now * 0.018) * 0.45 : 0.72;
 
-      // Slot plane: y = 1.22 in kiosk space, keeping what hangs below it.
+      // Slot plane: z = 0.85 in kiosk space, keeping what is in front of it.
       kiosk.updateMatrixWorld();
       ticketClip.copy(slotLocal).applyMatrix4(kiosk.matrixWorld);
 
