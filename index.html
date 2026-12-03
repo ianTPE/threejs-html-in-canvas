@@ -629,11 +629,14 @@ screen.updateHitTest(mesh, camera);</code></pre>
         three.js’s own <code>HTMLTexture</code> (r187) still calls the older <code>copyElementImageToTexture</code>,
         so the page allocates the texture through three.js and fills it itself, sized with
         <code>getElementImageDefaultSize()</code>.
+        In front of the form, WebGPU node materials add a glare that slides across the glass as you orbit, a
+        ripple where you press a control, and a small clock that runs once after you book. They are meshes,
+        not DOM, so clicks still go through to the form.
       </p>
       <figure class="shot">
         <img src="showcase/img/webgpu-kiosk.jpg" width="1280" height="720" loading="lazy"
-          alt="A tilted screen in a cream frame showing a booking form: Ada Lovelace typed into the passenger name field, First chosen as the class, and the line “Booked: ADA LOVELACE, First” next to the Book button.">
-        <figcaption>Rendered with WebGPU: the name was typed and Book was clicked on the 3D plane.</figcaption>
+          alt="A tilted screen in a cream frame showing a booking form: Ada Lovelace typed into the passenger name field, First chosen as the class, “Booked: ADA LOVELACE, First” next to the Book button with a ripple around it, a mint clock in the lower right corner, and a pale band of glare across the screen.">
+        <figcaption>Rendered with WebGPU, just after Book was clicked on the 3D plane: the ripple and the clock are drawn over the form, and the glare moves as you orbit.</figcaption>
       </figure>
       <p class="note">
         Two differences from the WebGL helper: WebGPU texture rows run top-down like the DOM, so the plane flips
