@@ -29,6 +29,12 @@
     #screen button:hover { background: #fff7d6; }
     #screen button:disabled { opacity: .45; cursor: not-allowed; }
     #screen output { font-size: 16px; color: #b9d8cf; }
+    #notice {
+      position: fixed; z-index: 10; left: 50%; top: 12px; transform: translateX(-50%);
+      max-width: min(640px, calc(100vw - 24px)); padding: 10px 16px; border-radius: 10px;
+      background: #16263a; color: #fff; font: 14px/1.45 system-ui, sans-serif; box-shadow: 0 8px 24px #0004;
+    }
+    #notice a { color: #8fe3d6; }
     #log {
       position: fixed; left: 12px; bottom: 12px; max-width: min(560px, calc(100vw - 24px));
       margin: 0; padding: 10px 12px; border-radius: 10px; background: #102a2acc; color: #e8f2ee;
@@ -81,6 +87,19 @@
     renderer.setSize(innerWidth, innerHeight, false);
     await renderer.init();
     show("backend", renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL 2 fallback (no html-in-canvas upload)");
+
+    // Without html-in-canvas or WebGPU the screen stays blank: say why, and
+    // point to the WebGL version and the screenshots.
+    if (!supported || !renderer.backend.isWebGPUBackend) {
+      const notice = document.createElement("div");
+      notice.id = "notice";
+      notice.setAttribute("role", "status");
+      notice.innerHTML = (supported
+        ? "This page needs <b>WebGPU</b>, which isn't available in this browser, so the screen is blank here. "
+        : "This page needs <b>html-in-canvas</b> with WebGPU (Chrome 158+ or the latest Edge), so the screen is blank here. ") +
+        'Try <a href="../../scenes/0478/after.html">the WebGL kiosk</a> or <a href="../../index.html">see the screenshots</a>.';
+      document.body.append(notice);
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xdfe7e3);
