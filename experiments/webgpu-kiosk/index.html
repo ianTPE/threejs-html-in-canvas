@@ -13,7 +13,10 @@
       width: 640px; height: 400px; box-sizing: border-box; padding: 28px 32px;
       background: #103634; color: #f4efe0; font: 18px/1.4 system-ui, sans-serif;
       display: flex; flex-direction: column; gap: 14px;
+      /* Dragging across the board orbits the camera; don't select its text. */
+      user-select: none; -webkit-user-select: none;
     }
+    #screen :is(input, select) { user-select: text; -webkit-user-select: text; }
     #screen h1 { margin: 0; font: 500 34px/1.1 Georgia, serif; }
     #screen label { display: grid; gap: 6px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; }
     #screen input, #screen select {
@@ -216,9 +219,12 @@
       out.textContent = `Booked: ${name.value.toUpperCase()}, ${document.getElementById("cls").value}`;
     });
     // Events on the form bubble up to the canvas, where OrbitControls listens:
-    // stop them at the form so pressing a field doesn't start an orbit.
+    // stop them at the controls so pressing a field or button doesn't start an
+    // orbit. A drag that starts on the board's text or background still orbits.
     for (const type of ["pointerdown", "wheel", "keydown"]) {
-      form.addEventListener(type, (event) => event.stopPropagation());
+      form.addEventListener(type, (event) => {
+        if (type === "keydown" || event.target.closest("input, select, button")) event.stopPropagation();
+      });
     }
 
     addEventListener("resize", () => {
