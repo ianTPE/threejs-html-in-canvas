@@ -10,7 +10,7 @@
     canvas#scene { display: block; width: 100vw; height: 100vh; touch-action: none; }
     /* The form drawn onto the plane. Fixed CSS size: the plane is 1.6 × 1. */
     #screen {
-      width: 640px; height: 400px; box-sizing: border-box; padding: 28px 32px;
+      position: relative; width: 640px; height: 400px; box-sizing: border-box; padding: 28px 32px;
       background: #103634; color: #f4efe0; font: 18px/1.4 system-ui, sans-serif;
       display: flex; flex-direction: column; gap: 14px;
       /* Dragging across the board orbits the camera; don't select its text. */
@@ -48,6 +48,7 @@
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
       "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+      "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
     } }
   </script>
@@ -73,6 +74,7 @@
 
   <script type="module">
     import * as THREE from "three/webgpu";
+    import { uniform, positionLocal, color, smoothstep, mix } from "three/tsl";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
     const log = document.getElementById("log");
@@ -149,6 +151,65 @@
     const screen = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture }));
     head.add(screen);
 
+    // Evaluate the optical effects in screen-local units, independently of HTML uploads.
+    const xy = positionLocal.xy;
+    const reflectionX = uniform(0);
+    const touchPoint = uniform(new THREE.Vector2());
+    const touchAge = uniform(1);
+    const stripe = xy.x.add(xy.y.mul(0.42)).sub(reflectionX).abs();
+    const reflection = smoothstep(0.015, 0.18, stripe).oneMinus().mul(0.16);
+    const radius = xy.distance(touchPoint);
+    const ring = smoothstep(0.002, 0.016, radius.sub(touchAge.mul(0.31)).abs())
+      .oneMinus().mul(touchAge.oneMinus()).mul(0.75);
+    const light = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    light.colorNode = mix(color(0xe9ffff), color(0x76ffce), ring);
+    light.opacityNode = reflection.add(ring).clamp();
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1), light);
+    glass.position.z = 0.002;
+    head.add(glass);
+
+
+    // The clock occupies the free corner below the form controls.
+    const clock = new THREE.Group();
+    clock.position.set(0.63, -0.34, 0.006);
+    clock.visible = false;
+    head.add(clock);
+    const dialInk = new THREE.MeshBasicMaterial({ color: 0x103634 });
+    const dialMint = new THREE.MeshBasicMaterial({ color: 0x92ffce });
+    clock.add(new THREE.Mesh(new THREE.CircleGeometry(0.112, 64), dialMint));
+    const tickGeometry = new THREE.PlaneGeometry(0.005, 0.014);
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const tick = new THREE.Mesh(tickGeometry, dialInk);
+      tick.position.set(Math.sin(angle) * 0.094, Math.cos(angle) * 0.094, 0.001);
+      tick.rotation.z = -angle;
+      clock.add(tick);
+    }
+    const hand = new THREE.Group();
+    const needle = new THREE.Mesh(new THREE.PlaneGeometry(0.011, 0.076), dialInk);
+    needle.position.set(0, 0.038, 0.002);
+    hand.add(needle);
+    clock.add(hand);
+    const pin = new THREE.Mesh(new THREE.CircleGeometry(0.012, 24), dialInk);
+    pin.position.z = 0.003;
+    clock.add(pin);
+
+    const ray = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const eye = new THREE.Vector3();
+    let touchedAt = -Infinity, bookedAt = -Infinity;
+    form.addEventListener("pointerdown", event => {
+      const bounds = canvas.getBoundingClientRect();
+      pointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
+        1 - 2 * (event.clientY - bounds.top) / bounds.height);
+      ray.setFromCamera(pointer, camera);
+      const hit = ray.intersectObject(screen)[0];
+      if (!hit) return;
+      const point = screen.worldToLocal(hit.point);
+      touchPoint.value.set(point.x, point.y);
+      touchedAt = performance.now();
+    });
+
     const device = renderer.backend.device;
     let allocated = [0, 0], uploads = 0;
 
@@ -216,6 +277,7 @@
     const name = document.getElementById("name"), book = document.getElementById("book"), out = document.getElementById("out");
     form.addEventListener("input", () => { book.disabled = !name.checkValidity(); });
     form.addEventListener("submit", () => {
+      bookedAt = performance.now();
       out.textContent = `Booked: ${name.value.toUpperCase()}, ${document.getElementById("cls").value}`;
     });
     // Events on the form bubble up to the canvas, where OrbitControls listens:
@@ -235,6 +297,13 @@
 
     renderer.setAnimationLoop(() => {
       controls.update();
+      head.worldToLocal(eye.copy(camera.position)).normalize();
+      reflectionX.value = 0.97 - eye.x * 1.65 - eye.y * 0.30;
+      const now = performance.now();
+      touchAge.value = Math.min(1, (now - touchedAt) / 420);
+      const elapsed = now - bookedAt;
+      clock.visible = elapsed < 1800;
+      hand.rotation.z = -2 * Math.PI * Math.min(1, elapsed / 1400);
       renderer.render(scene, camera);
       updateHitTest();
     });
