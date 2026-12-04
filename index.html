@@ -204,6 +204,16 @@
       all run on both. iPhone and iPad can’t run them yet: every browser on iOS uses Safari’s engine, which doesn’t
       have html-in-canvas, so they show the screenshots and videos instead.
     </p>
+    <p class="note">
+      Other engines, as of December 2026: the proposal is at
+      <a href="https://github.com/whatwg/html/issues/10650">stage 3 in WHATWG HTML</a>.
+      <a href="https://github.com/WebKit/standards-positions/issues/630">WebKit</a> (Safari, and every iOS browser)
+      said in August it would mark it as “support”, with parts of the API shape still under discussion, but hasn’t
+      applied the label yet, and there’s no sign of an implementation.
+      <a href="https://github.com/mozilla/standards-positions/issues/1076">Mozilla</a> (Firefox) has no position
+      yet and has raised concerns: fingerprinting and privacy from reading back rendered pixels, and encouraging
+      rich UIs built on canvas instead of the DOM. So for now it’s Chrome and Edge only.
+    </p>
 
     <div class="how">
       <div>
