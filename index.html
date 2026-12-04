@@ -634,8 +634,8 @@ screen.updateHitTest(mesh, camera);</code></pre>
         tilted plane with three.js’s <code>WebGPURenderer</code>. The name field, the class dropdown and the Book
         button are real form controls, hit-tested with <code>updateElementGeometry()</code> as in the WebGL scenes.
         three.js’s own <code>HTMLTexture</code> (r187) still calls the older <code>copyElementImageToTexture</code>,
-        so the page allocates the texture through three.js and fills it itself, sized with
-        <code>getElementImageDefaultSize()</code>.
+        so the page creates its own <code>GPUTexture</code>, sized with <code>getElementImageDefaultSize()</code>,
+        fills it itself, and hands it to three.js as an <code>ExternalTexture</code>: public API only.
         In front of the form, WebGPU node materials add a glare that slides across the glass as you orbit, a
         ripple where you press a control, and a small clock that runs once after you book. They are meshes,
         not DOM, so clicks still go through to the form.
@@ -676,16 +676,16 @@ screen.updateHitTest(mesh, camera);</code></pre>
           test in Chrome before relying on a method.</span>
         </li>
         <li>
-          <strong>Both renderers reach into three.js internals.</strong>
-          three.js has no public way to upload from a DOM element, so the WebGL helper takes the texture handle from
-          <code>renderer.properties.get(texture).__webglTexture</code>, and the WebGPU page from
-          <code>renderer.backend.get(texture).texture</code>. A three.js release can rename either.
-          <span class="fix">For now, three.js is pinned to exact versions (0.160.0 for the scenes, 0.187.0 for the
-          WebGPU page), so nothing changes until we upgrade on purpose. If the WebGL handle disappears, the helper
-          warns once and keeps the last image instead of throwing. The way out is public API: three.js r187’s
-          <code>ExternalTexture</code> takes a <code>WebGLTexture</code> or <code>GPUTexture</code> you created
-          yourself, so you can upload to your own texture and hand it over, or use the built-in
-          <code>HTMLTexture</code> once the PR above lands.</span>
+          <strong>Reaching into three.js internals.</strong>
+          three.js has no public way to upload from a DOM element. The WebGL helper takes the texture handle from
+          <code>renderer.properties.get(texture).__webglTexture</code>, which a three.js release can rename.
+          <span class="fix">The scenes pin three.js to 0.160.0, so nothing changes until we upgrade on purpose, and
+          if the handle disappears the helper warns once and keeps the last image instead of throwing. The way out
+          is public API: three.js r187’s <code>ExternalTexture</code> takes a <code>WebGLTexture</code> or
+          <code>GPUTexture</code> you created yourself. The WebGPU page already works this way: it requests the
+          <code>GPUDevice</code>, passes it to <code>WebGPURenderer</code>, uploads into its own
+          <code>GPUTexture</code> and hands that over. The scenes would need three.js 0.187 to do the same, or the
+          built-in <code>HTMLTexture</code> once the PR above lands.</span>
         </li>
         <li>
           <strong>The texture has to be at least as big as the snapshot.</strong>

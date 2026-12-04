@@ -87,15 +87,16 @@
       typeof GPUQueue !== "undefined" && "drawElementImageToTexture" in GPUQueue.prototype;
     show("drawElementImageToTexture", supported ? "yes" : "no (needs Chrome 158+ or the latest Edge with WebGPU)");
 
-    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(innerWidth, innerHeight, false);
-    await renderer.init();
-    show("backend", renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL 2 fallback (no html-in-canvas upload)");
+    // Ask for the GPUDevice ourselves and hand it to three.js (a constructor
+    // option), so the page owns the device it uploads with instead of reading
+    // it back from the renderer's backend.
+    const adapter = await navigator.gpu?.requestAdapter();
+    const device = await adapter?.requestDevice();
 
     // Without html-in-canvas or WebGPU the screen stays blank: say why, and
-    // point to the WebGL version and the screenshots.
-    if (!supported || !renderer.backend.isWebGPUBackend) {
+    // point to the WebGL version and the screenshots. Shown before the renderer
+    // starts, since its WebGL 2 fallback may not start at all.
+    if (!supported || !device) {
       const notice = document.createElement("div");
       notice.id = "notice";
       notice.setAttribute("role", "status");
@@ -105,6 +106,12 @@
         'Try <a href="../../scenes/0478/after.html">the WebGL kiosk</a> or <a href="../../index.html">see the screenshots</a>.';
       document.body.append(notice);
     }
+
+    const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, ...(device && { device }) });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight, false);
+    await renderer.init();
+    show("backend", renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL 2 fallback (no html-in-canvas upload)");
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xdfe7e3);
@@ -131,13 +138,17 @@
     // --- html-in-canvas on WebGPU -------------------------------------------
     // The form becomes a drawable child of the WebGPU canvas. three.js r187's
     // own HTMLTexture still targets the older API (copyElementImageToTexture),
-    // so this page allocates a plain texture through three.js and fills it with
-    // GPUQueue.drawElementImageToTexture() on each paint event.
+    // so this page creates its own GPUTexture, fills it with
+    // GPUQueue.drawElementImageToTexture() on each paint event, and hands it to
+    // three.js as an ExternalTexture. Only public three.js API is used: no
+    // private handles that a three.js release could rename.
     canvas.setAttribute("content", "drawable");
     form.setAttribute("drawable", "");
     canvas.appendChild(form);
 
-    const texture = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    const texture = new THREE.ExternalTexture();
+    // The GPUTexture below is rgba8unorm-srgb, so sampling already decodes sRGB;
+    // the color space only tells three.js what the texels are.
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
@@ -212,8 +223,7 @@
       touchedAt = performance.now();
     });
 
-    const device = renderer.backend.device;
-    let allocated = [0, 0], uploads = 0;
+    let allocated = [0, 0], uploads = 0, gpuTexture = null;
 
     function snapshotSize() {
       try {
@@ -229,20 +239,27 @@
     function allocate() {
       const [w, h] = snapshotSize();
       if (allocated[0] === w && allocated[1] === h) return;
+      const old = gpuTexture;
+      gpuTexture = device.createTexture({
+        size: [w, h],
+        format: "rgba8unorm-srgb",
+        // RENDER_ATTACHMENT: drawElementImageToTexture renders into it.
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      // dispose() drops three.js's binding (it never destroys an external
+      // texture); needsUpdate makes it pick up the new one on the next render.
       texture.dispose();
-      texture.image = { data: new Uint8Array(w * h * 4), width: w, height: h };
+      texture.sourceTexture = gpuTexture;
+      texture.image = { width: w, height: h };
       texture.needsUpdate = true;
-      renderer.initTexture(texture);
+      old?.destroy();
       allocated = [w, h];
       show("texture", `${w} × ${h} (CSS ${form.offsetWidth} × ${form.offsetHeight}, DPR ${renderer.getPixelRatio()})`);
     }
 
     function upload() {
-      if (!supported || !renderer.backend.isWebGPUBackend) return;
+      if (!supported || !device || !renderer.backend.isWebGPUBackend) return;
       allocate();
-      // Private: three.js keeps the GPUTexture in its backend data.
-      const gpuTexture = renderer.backend.get(texture).texture;
-      if (!(gpuTexture instanceof GPUTexture)) { show("upload", "no GPUTexture handle"); return; }
       device.pushErrorScope("validation");
       device.queue.drawElementImageToTexture(
         { source: form },
@@ -251,6 +268,10 @@
       device.popErrorScope().then((e) => { if (e) show("upload error", e.message); });
       show("uploads", ++uploads);
     }
+
+    // three.js samples the texture from the first frame, so give it one now,
+    // sized from the canvas scale; the first paint event resizes it if needed.
+    if (device) allocate();
 
     canvas.addEventListener("paint", (event) => {
       if (event.changedElements.includes(form)) upload();
