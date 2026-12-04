@@ -4,6 +4,8 @@
 
 AI-generated Three.js scenes rewritten with [`html-in-canvas`](https://github.com/WICG/html-in-canvas) (available in Chrome 158 and the latest Edge): text that was hand-drawn with `ctx.fillText()` into a `CanvasTexture` is replaced with real HTML/CSS.
 
+**Browser support:** tested in Chrome 158 on desktop and on an Android phone; the scenes, the experiments and the WebGPU test page all run on both (WebGPU on Android also needs Android 12+ and a supported GPU, so WebGL 2 reaches more phones). iPhone and iPad can't run them yet: every browser on iOS, Chrome included, uses Safari's engine, which doesn't have html-in-canvas. As of December 2026 the proposal is at [stage 3 in WHATWG HTML](https://github.com/whatwg/html/issues/10650). [WebKit](https://github.com/WebKit/standards-positions/issues/630) said in August it would mark it as "support", with parts of the API shape still under discussion, but hasn't applied the label and shows no sign of an implementation. [Mozilla](https://github.com/mozilla/standards-positions/issues/1076) has no position yet and has raised fingerprinting, privacy and canvas-UI concerns.
+
 **Technical notes:** [NOTES.md](NOTES.md) collects the pitfalls hit during the rewrites.
 
 **Showcase:** <https://iantpe.github.io/threejs-html-in-canvas/> (source: [`index.html`](index.html)) has Before / After comparisons and live links for seven scenes; `scenes/` also holds the 0439 rewrite example. Browsers without html-in-canvas see screenshots, and the After scenes show a notice instead of breaking. To preview locally, run `python3 -m http.server` and open <http://localhost:8000/>.

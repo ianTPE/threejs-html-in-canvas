@@ -4,6 +4,8 @@
 
 用 [`html-in-canvas`](https://github.com/WICG/html-in-canvas)（Chrome 158、最新版 Edge 可用）改寫 AI 生成的 Three.js 場景，把 `ctx.fillText()` + `CanvasTexture` 硬畫的文字貼圖換成 HTML/CSS。
 
+**瀏覽器支援：** 已在桌機和 Android 手機的 Chrome 158 上測試，所有場景、實驗和 WebGPU 測試頁在兩邊都能跑（Android 上的 WebGPU 還需要 Android 12 以上和支援的顯示晶片，所以 WebGL 2 能跑的手機比較多）。iPhone 和 iPad 目前不能跑：iOS 上所有瀏覽器（包括 Chrome）都用 Safari 的引擎，而它沒有 html-in-canvas。截至 2026 年 12 月，這個提案在 [WHATWG HTML 的 Stage 3](https://github.com/whatwg/html/issues/10650)。[WebKit](https://github.com/WebKit/standards-positions/issues/630) 8 月表示會標為「support」，API 的部分細節還在討論，但至今還沒加上標籤，也看不出開始實作。[Mozilla](https://github.com/mozilla/standards-positions/issues/1076) 還沒有正式立場，並提出了網頁指紋、隱私，以及鼓勵用 canvas 做複雜介面等疑慮。
+
 **技術筆記：** [NOTES.md](NOTES.md)（英文），整理改寫時踩到的坑。
 
 **展示頁：** <https://iantpe.github.io/threejs-html-in-canvas/>（原始檔 [`index.html`](index.html)），七個場景的 Before / After 對照與即時版連結（英文）；`scenes/` 另有 0439 改寫範例。不支援 html-in-canvas 的瀏覽器會看到截圖，After 場景也會顯示提示而不會壞掉。本機預覽：`python3 -m http.server`，再開 <http://localhost:8000/>。
