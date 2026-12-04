@@ -106,6 +106,12 @@
       color: var(--muted);
     }
     .changes strong { color: var(--fg); }
+    .pitfalls { max-width: 780px; margin: 18px 0 0; padding-left: 22px; font-size: 16px; text-wrap: pretty; }
+    .pitfalls li { margin: 0 0 14px; }
+    /* Long API names would push phones sideways. */
+    :is(.gap, .note, .pitfalls) code { overflow-wrap: anywhere; }
+    .pitfalls li strong { display: block; }
+    .pitfalls .fix { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; }
 
     /* Before/after: drag (or use the arrow keys on) the slider to wipe between them. */
     figure { margin: 22px 0 0; }
@@ -226,6 +232,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
       <a href="#s1835">1835 Simpson’s paradox</a>
       <a href="#s0515">0515 News kiosk</a>
       <a href="#s0478">0478 Ticket kiosk</a>
+      <a href="#pitfalls">Pitfalls</a>
     </nav>
   </header>
 
@@ -648,6 +655,79 @@ screen.updateHitTest(mesh, camera);</code></pre>
         <a class="live" href="experiments/webgpu-kiosk/index.html">Open WebGPU test (live)</a>
         <a href="https://github.com/ianTPE/threejs-html-in-canvas/blob/main/experiments/webgpu-kiosk/index.html">Source</a>
       </div>
+    </section>
+
+    <section class="scene" id="pitfalls">
+      <div class="scene-head"><span class="id">notes</span><h2>What can break if you build on this</h2></div>
+      <p class="gap">
+        html-in-canvas is an experiment, and three.js has no stable way in yet. These are the problems we ran into
+        while building the pages above, and what each one does about it.
+      </p>
+      <ol class="pitfalls">
+        <li>
+          <strong>The API is still changing.</strong>
+          It runs only in Chrome 158+ and the latest Edge, and names have already changed: <code>layoutsubtree</code>
+          became <code>content="drawable"</code>, <code>texElementImage2D</code> became
+          <code>texElementSubImage2D</code>, and <code>copyElementImageToTexture</code> became
+          <code>drawElementImageToTexture</code>. three.js’s built-in <code>HTMLTexture</code> (r187) still uses the
+          old names and renders black in Chrome 158; <a href="https://github.com/mrdoob/three.js/pull/34732">three.js
+          PR #34732</a> updates it.
+          <span class="fix">Check the current <a href="https://github.com/WICG/html-in-canvas">WICG explainer</a> and
+          test in Chrome before relying on a method.</span>
+        </li>
+        <li>
+          <strong>Both renderers reach into three.js internals.</strong>
+          three.js has no public way to upload from a DOM element, so the WebGL helper takes the texture handle from
+          <code>renderer.properties.get(texture).__webglTexture</code>, and the WebGPU page from
+          <code>renderer.backend.get(texture).texture</code>. A three.js release can rename either.
+          <span class="fix">For now, three.js is pinned to exact versions (0.160.0 for the scenes, 0.187.0 for the
+          WebGPU page), so nothing changes until we upgrade on purpose. If the WebGL handle disappears, the helper
+          warns once and keeps the last image instead of throwing. The way out is public API: three.js r187’s
+          <code>ExternalTexture</code> takes a <code>WebGLTexture</code> or <code>GPUTexture</code> you created
+          yourself, so you can upload to your own texture and hand it over, or use the built-in
+          <code>HTMLTexture</code> once the PR above lands.</span>
+        </li>
+        <li>
+          <strong>The texture has to be at least as big as the snapshot.</strong>
+          The element is rasterized at the canvas’s backing-store scale (2× on a Retina screen), and the upload fails
+          if the texture is smaller. <code>getElementImageDefaultSize()</code> reports the size, but in fractional
+          pixels, and it throws until the element has been painted once.
+          <span class="fix">Round up with <code>Math.ceil</code>, estimate from the canvas scale before the first
+          paint, and reallocate in the <code>paint</code> event when the size changes (for example when the window
+          moves to another screen).</span>
+        </li>
+        <li>
+          <strong>The image can come out upside down.</strong>
+          DOM rows run top-down. WebGL rows run bottom-up; WebGPU rows run top-down.
+          <span class="fix">WebGL: set <code>UNPACK_FLIP_Y_WEBGL</code> for the upload. WebGPU: flip the plane’s V
+          coordinate instead.</span>
+        </li>
+        <li>
+          <strong>Clicks can land in the wrong place.</strong>
+          Hit testing follows the matrix passed to <code>updateElementGeometry()</code>, so it must match the plane
+          exactly. Once that transform is set, <code>getBoundingClientRect()</code> returns the projected shape, not
+          the element’s own size. And the back of a plane still takes clicks.
+          <span class="fix">Measure the element before setting the transform (or use <code>offsetWidth</code> and
+          <code>offsetHeight</code>), update the transform after every render, and make the element
+          <code>inert</code> when the plane faces away or is hidden.</span>
+        </li>
+        <li>
+          <strong>Page events and camera controls fight.</strong>
+          Events on the HTML bubble up to the canvas, where OrbitControls listens: pressing a field can start an
+          orbit, and a camera drag that starts on a board selects its text, with the highlight drawn into the texture.
+          <span class="fix">Stop <code>pointerdown</code>, <code>wheel</code> and <code>keydown</code> at the form
+          controls only, and set <code>user-select: none</code> on the drawn element, except for its form
+          fields.</span>
+        </li>
+        <li>
+          <strong>WebGPU narrows who can run it.</strong>
+          Besides html-in-canvas, the WebGPU page needs WebGPU, which depends on the operating system and graphics
+          driver (on Linux we had to turn it on with Chrome flags). Headless Chrome screenshots also come out blank
+          for WebGPU canvases, so automated checks need a visible browser window.
+          <span class="fix">That is why the scenes use WebGL2, and why every page shows a notice when either API is
+          missing.</span>
+        </li>
+      </ol>
     </section>
   </main>
 
