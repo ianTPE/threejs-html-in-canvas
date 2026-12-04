@@ -534,7 +534,7 @@
   <div id="credit">Drag to orbit · Right-drag to pan · Scroll to zoom · Click an island</div>
 
   <script type="module">
-    import * as THREE from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
     import { createHTMLTexture } from "../../lib/html-texture.js";
 
     const stage = document.querySelector("#stage");
@@ -549,7 +549,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;

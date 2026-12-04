@@ -161,7 +161,7 @@
 </template>
 
 <script type="module">
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 import { createHTMLTexture } from '../../lib/html-texture.js';
 
 /* ============================================================
@@ -189,7 +189,7 @@ const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 app.appendChild(renderer.domElement);
@@ -491,10 +491,10 @@ select(0);
 /* ============================================================
    7. LOOP
    ============================================================ */
-const clock=new THREE.Clock();
+const clock=new THREE.Timer();
 function animate(){
   requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
+  const dt=Math.min(clock.update().getDelta(),.05), t=clock.getElapsed();
 
   idle+=dt;
   if(idle>4 && !dragging) azT+=dt*.045;             // gentle idle orbit

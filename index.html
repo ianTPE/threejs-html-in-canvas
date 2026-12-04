@@ -676,16 +676,18 @@ screen.updateHitTest(mesh, camera);</code></pre>
           test in Chrome before relying on a method.</span>
         </li>
         <li>
-          <strong>Reaching into three.js internals.</strong>
-          three.js has no public way to upload from a DOM element. The WebGL helper takes the texture handle from
+          <strong>Reaching into three.js internals, and sharing its GL state.</strong>
+          three.js has no public way to upload from a DOM element. Our first helper took the texture handle from
           <code>renderer.properties.get(texture).__webglTexture</code>, which a three.js release can rename.
-          <span class="fix">The scenes pin three.js to 0.160.0, so nothing changes until we upgrade on purpose, and
-          if the handle disappears the helper warns once and keeps the last image instead of throwing. The way out
-          is public API: three.js r187’s <code>ExternalTexture</code> takes a <code>WebGLTexture</code> or
-          <code>GPUTexture</code> you created yourself. The WebGPU page already works this way: it requests the
-          <code>GPUDevice</code>, passes it to <code>WebGPURenderer</code>, uploads into its own
-          <code>GPUTexture</code> and hands that over. The scenes would need three.js 0.187 to do the same, or the
-          built-in <code>HTMLTexture</code> once the PR above lands.</span>
+          <span class="fix">Everything now uses public API instead (three.js 0.187): the page creates its own
+          <code>WebGLTexture</code> or <code>GPUTexture</code>, uploads into it, and hands it to three.js as an
+          <code>ExternalTexture</code>. Two things still need care. three.js caches GL state, so bind the texture
+          and set <code>UNPACK_FLIP_Y_WEBGL</code> through <code>renderer.state</code>: a raw
+          <code>gl.pixelStorei</code> left the cache wrong and turned the 0478 ticket, a separate
+          <code>CanvasTexture</code>, upside down. And the helper and the scene must import three.js from the same
+          URL, or they get two copies of the library. Upgrading from 0.160 also meant replacing
+          <code>PCFSoftShadowMap</code> (removed) and <code>THREE.Clock</code> (deprecated, now
+          <code>THREE.Timer</code>).</span>
         </li>
         <li>
           <strong>The texture has to be at least as big as the snapshot.</strong>

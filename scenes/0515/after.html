@@ -435,7 +435,7 @@
   </article>
 
   <script type="module">
-    import * as THREE from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
     import { createHTMLTexture } from "../../lib/html-texture.js";
 
     const loading = document.querySelector("#loading");
@@ -447,7 +447,7 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -1404,12 +1404,12 @@
     // ---------------------------------------------------------------------
     // Render loop
     // ---------------------------------------------------------------------
-    const clock = new THREE.Clock();
+    const clock = new THREE.Timer();
     let firstFrame = true;
 
     renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const time = clock.elapsedTime;
+      const dt = Math.min(clock.update().getDelta(), 0.05);
+      const time = clock.getElapsed();
 
       updateCamera(dt);
 

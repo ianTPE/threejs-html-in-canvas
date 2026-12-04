@@ -585,7 +585,7 @@
   </main>
 
   <script type="module">
-    import * as THREE from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
     import { createHTMLTexture } from "../../lib/html-texture.js";
 
     const stage = document.querySelector("#stage");
@@ -608,7 +608,7 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.setAttribute("aria-label", "Interactive atom conservation cutaway");
     stage.appendChild(renderer.domElement);
 
@@ -1612,10 +1612,10 @@
 
     resize();
 
-    const clock = new THREE.Clock();
+    const clock = new THREE.Timer();
 
     function animate() {
-      const elapsed = clock.getElapsedTime();
+      const elapsed = clock.update().getElapsed();
 
       particles.rotation.y = elapsed * 0.008;
       particles.position.y = Math.sin(elapsed * 0.12) * 0.08;

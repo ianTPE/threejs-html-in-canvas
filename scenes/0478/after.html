@@ -1056,7 +1056,7 @@
 
   <script type="module">
     import * as THREE from
-      "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js";
+      "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
     import { createHTMLTexture } from "../../lib/html-texture.js";
 
     // -------------------------------------------------------------------------
@@ -1139,7 +1139,7 @@
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = true;
     renderer.localClippingEnabled = true; // the ticket is clipped at the printer slot
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.tabIndex = 0;
     renderer.domElement.setAttribute(
       "aria-label",
