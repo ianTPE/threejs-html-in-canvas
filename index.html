@@ -199,6 +199,11 @@
       <code>fillText</code> can’t do at all: a text field you can type into directly on the 3D screen.
     </p>
     <p class="support" id="support" role="status">Checking for html-in-canvas support…</p>
+    <p class="note">
+      Tested in Chrome 158 on desktop and on an Android phone: the scenes, the experiments and the WebGPU test page
+      all run on both. iPhone and iPad can’t run them yet: every browser on iOS uses Safari’s engine, which doesn’t
+      have html-in-canvas, so they show the screenshots and videos instead.
+    </p>
 
     <div class="how">
       <div>
@@ -649,7 +654,9 @@ screen.updateHitTest(mesh, camera);</code></pre>
         Two differences from the WebGL helper: WebGPU texture rows run top-down like the DOM, so the plane flips
         its V coordinate instead of using a flip-Y upload flag. And once a canvas transform is set,
         <code>getBoundingClientRect()</code> returns the projected quad, so the hit-test mapping has to use the
-        element’s <code>offsetWidth</code> and <code>offsetHeight</code>. Needs WebGPU as well as html-in-canvas.
+        element’s <code>offsetWidth</code> and <code>offsetHeight</code>. Needs WebGPU as well as html-in-canvas; it runs on
+        desktop Chrome 158 and on the Android phone we tested, but WebGPU on Android needs Android 12 or later and a
+        supported GPU, so WebGL 2 reaches more phones.
       </p>
       <div class="links">
         <a class="live" href="experiments/webgpu-kiosk/index.html">Open WebGPU test (live)</a>
@@ -753,7 +760,7 @@ screen.updateHitTest(mesh, camera);</code></pre>
     support.dataset.ok = htmlInCanvasSupported;
     support.textContent = htmlInCanvasSupported
       ? "This browser supports html-in-canvas, so the “Open after (live)” links work."
-      : "This browser doesn’t support html-in-canvas yet (Chrome 158+ and the latest Edge do). The screenshots below show what it looks like; open this page in Chrome or Edge to try the live scenes.";
+      : "This browser doesn’t support html-in-canvas yet (Chrome 158+ and the latest Edge do). The screenshots below show what it looks like; open this page in Chrome or Edge on a computer or an Android phone to try the live scenes.";
 
     // Play the recordings while they're on screen, unless the visitor prefers reduced motion.
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
